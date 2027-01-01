@@ -106,7 +106,6 @@
     return language.startsWith("zh")
       ? {
         speed: (value) => `${value} tok/s`,
-        liveSpeedTitle: (value) => `当前请求实时估算 ≈ ${value} tok/s（Codex++ 按已接收流式字符数 ÷ 4 粗估输出 Token，再除以本请求首 Token 后的已用时间；仅作实时参考）`,
         ttft: (value) => `首 token ${value}`,
         cache: (value) => `缓存命中 ${value}`,
         daily: (value) => `今日 Token ${value}`,
@@ -123,31 +122,11 @@
             "点击切换：今日 → 本月 → 总计",
           ].filter(Boolean).join("\n");
         },
-        dailyTitle: (daily) => {
-          if (!daily) return "今日 Token：正在读取 Codex++ 用量统计";
-          if (daily.pending) return "今日 Token：Codex++ 正在统计";
-          if (!daily.available) return `今日 Token：${daily.message || "Codex++ 用量统计不可用"}`;
-          return [
-            `今日 Token 总量 ${codexPlusUsageFormatNumber(daily.total)}`,
-            `输入 ${codexPlusUsageFormatNumber(daily.input)}`,
-            `输出 ${codexPlusUsageFormatNumber(daily.output)}`,
-            daily.calls > 0 ? `请求 ${codexPlusUsageFormatNumber(daily.calls)}${daily.errors > 0 ? `（失败 ${codexPlusUsageFormatNumber(daily.errors)}）` : ""}` : "",
-            daily.cachedKnown ? `缓存输入 ${codexPlusUsageFormatNumber(daily.cached)}` : "",
-            daily.complete ? "来源：Codex++ 用量面板" : "Codex++ 用量统计尚未完成",
-          ].filter(Boolean).join(" · ");
-        },
         context: (value) => value,
         turnUsage: (value) => `${value} tokens`,
         aria: "用量状态栏",
         separator: "：",
         comma: "，",
-        speedTitle: (value) => `解码速度（decode_tps）${value} tok/s（最近最多 10 次已完成请求的加权平均，按输出 token ÷ 首 token 后的生成耗时；不含首 token 等待和工具执行，并忽略不足 50ms 或超过 5000 tok/s 的异常样本）`,
-        ttftTitle: (value) => `首 token 延迟 ${value}s（最近最多 10 次成功请求的加权平均，按输出 token 加权，包含排队与提示词处理）`,
-        callTitle: (value) => `模型调用吞吐（call_tps）${value} tok/s（最近最多 10 次成功请求，输出 token ÷ 完整请求耗时；含首 token 等待，不含工具执行）`,
-        throughputTitle: (value) => `整轮近似吞吐 ${value} tok/s（由 rollout 相邻 token 事件估算，包含首 token 等待、工具和轮次内等待；不是精确的 e2e_tps，仅作对比）`,
-        cacheTitle: (value) => `缓存命中 ${value}`,
-        contextTitle: (value) => `上下文占用 ${value}`,
-        windowTitle: (value) => `窗口 ${value}`,
         turnUsageTitle: (usage) => [
           `本条消息 ${codexPlusUsageFormatNumber(usage.total)} tokens`,
           `输入 ${codexPlusUsageFormatNumber(usage.input)}`,
@@ -159,7 +138,6 @@
       }
       : {
         speed: (value) => `${value} tok/s`,
-        liveSpeedTitle: (value) => `Live estimate for the current request ≈ ${value} tok/s (Codex++ roughly estimates output tokens from received stream characters ÷ 4, divided by time since first token; approximate only)`,
         ttft: (value) => `first token ${value}`,
         cache: (value) => `cache hit ${value}`,
         daily: (value) => `today ${value} tokens`,
@@ -176,31 +154,11 @@
             "Click to switch: today → month → all-time",
           ].filter(Boolean).join("\n");
         },
-        dailyTitle: (daily) => {
-          if (!daily) return "Today's tokens: loading Codex++ usage statistics";
-          if (daily.pending) return "Today's tokens: Codex++ is still calculating";
-          if (!daily.available) return `Today's tokens: ${daily.message || "Codex++ usage statistics unavailable"}`;
-          return [
-            `Today's token total ${codexPlusUsageFormatNumber(daily.total)}`,
-            `input ${codexPlusUsageFormatNumber(daily.input)}`,
-            `output ${codexPlusUsageFormatNumber(daily.output)}`,
-            daily.calls > 0 ? `requests ${codexPlusUsageFormatNumber(daily.calls)}${daily.errors > 0 ? ` (${codexPlusUsageFormatNumber(daily.errors)} failed)` : ""}` : "",
-            daily.cachedKnown ? `cached input ${codexPlusUsageFormatNumber(daily.cached)}` : "",
-            daily.complete ? "Source: Codex++ usage panel" : "Codex++ usage statistics are still processing",
-          ].filter(Boolean).join(" · ");
-        },
         context: (value) => value,
         turnUsage: (value) => `${value} tokens`,
         aria: "Usage status line",
         separator: ": ",
         comma: ", ",
-        speedTitle: (value) => `Decode speed (decode_tps) ${value} tok/s (token-weighted average of up to 10 completed requests, using output tokens ÷ generation time after the first token; excludes first-token wait and tool runs, and ignores anomalous samples below 50ms or above 5000 tok/s)`,
-        ttftTitle: (value) => `First-token latency ${value}s (token-weighted average of up to 10 successful requests, including queueing and prompt processing)`,
-        callTitle: (value) => `Model-call throughput (call_tps) ${value} tok/s (up to 10 successful requests, output tokens ÷ full request time; includes first-token wait and excludes tool runs)`,
-        throughputTitle: (value) => `Approximate turn throughput ${value} tok/s (estimated from adjacent rollout token events and includes first-token wait, tools, and in-turn waiting; not exact e2e_tps, shown only for comparison)`,
-        cacheTitle: (value) => `Cache hit ${value}`,
-        contextTitle: (value) => `Context used ${value}`,
-        windowTitle: (value) => `window ${value}`,
         turnUsageTitle: (usage) => [
           `This message used ${codexPlusUsageFormatNumber(usage.total)} tokens`,
           `input ${codexPlusUsageFormatNumber(usage.input)}`,
@@ -1010,23 +968,11 @@
     if (!node?.isConnected) return;
     const parts = codexPlusUsageState.parts || codexPlusUsageBuild(node);
     const text = codexPlusUsageText();
-    const format = (value) => (value === null || value === undefined || Number.isNaN(value) ? "--" : value);
     const speedDisplay = codexPlusUsageSpeedDisplay(snapshot);
     const speed = speedDisplay.value;
-    // 主速度位已经在显示近似吞吐时，悬停里不再重复一条同值的近似吞吐。
-    const speedFromThroughput = speedDisplay.source === "throughput";
-    const speedTitle = speedDisplay.source === "live"
-      ? text.liveSpeedTitle(speed)
-      : speedFromThroughput ? text.throughputTitle(speed) : text.speedTitle(format(speed));
     const firstToken = snapshot?.firstTokenMs == null
       ? "--"
       : `${(Math.max(0, snapshot.firstTokenMs) / 1000).toFixed(1)}s`;
-    const callTps = snapshot?.callTps == null
-      ? null
-      : String(Math.max(0, Math.round(snapshot.callTps)));
-    const outputThroughput = snapshot?.outputThroughput == null
-      ? null
-      : String(Math.max(0, Math.round(snapshot.outputThroughput)));
     const cache = snapshot?.cache == null ? "--" : `${snapshot.cache.toFixed(1)}%`;
     const todayKey = codexPlusUsageLocalDateKey();
     const daily = codexPlusUsageState.dailyUsage?.dayKey === todayKey ? codexPlusUsageState.dailyUsage : null;
@@ -1043,7 +989,6 @@
       ? text.total(dailyValue)
       : dailyMode === "month" ? text.month(dailyValue) : text.daily(dailyValue);
     const dailyTooltip = text.dailyTooltip(daily);
-    const dailyTitle = dailyTooltip.replace(/\n/g, " · ");
     const dailyFingerprint = daily
       ? [daily.dayKey, daily.available, daily.pending, daily.total, daily.input, daily.output, daily.cached, daily.cachedKnown, daily.calls, daily.errors, daily.monthTotal, daily.monthInput, daily.monthOutput, daily.monthCached, daily.monthCachedKnown, daily.monthCalls, daily.monthErrors, daily.allTotal, daily.allInput, daily.allOutput, daily.allCached, daily.allCachedKnown, daily.allCalls, daily.allErrors, daily.complete, daily.message].join(":")
       : "none";
@@ -1051,7 +996,7 @@
     const stale = snapshot?.stale === true;
     const contextWindow = snapshot?.modelContextWindow || 0;
     // 指纹一样就不写 DOM：每秒一次无意义赋值会让 Codex 的 MutationObserver 空转。
-    const fingerprint = [speed, speedDisplay.source, firstToken, callTps, outputThroughput, cache, dailyMode, dailyFingerprint, context, stale, contextWindow].join("|");
+    const fingerprint = [speed, speedDisplay.source, firstToken, cache, dailyMode, dailyFingerprint, context, stale, contextWindow].join("|");
     if (fingerprint === codexPlusUsageState.lastFingerprint) return;
     codexPlusUsageState.lastFingerprint = fingerprint;
 
@@ -1063,7 +1008,6 @@
     parts.daily.item.dataset.mode = dailyMode;
     parts.daily.item.setAttribute("aria-pressed", String(dailyMode !== "today"));
     parts.daily.item.setAttribute("aria-label", `${dailyText}。${dailyTooltip.replace(/\n/g, "，")}`);
-    parts.daily.item.title = dailyTitle;
     parts.daily.tooltip.textContent = dailyTooltip;
     parts.context.value.textContent = text.context(context);
     if (parts.ring) {
@@ -1071,17 +1015,14 @@
       parts.ring.setAttribute("stroke-dasharray", `${filled.toFixed(2)} ${codexPlusUsageRingCircumference}`);
     }
     node.dataset.stale = String(stale && speedDisplay.source !== "live");
-    node.setAttribute("title", [
-      speedTitle,
-      text.ttftTitle(firstToken === "--" ? "--" : firstToken.replace(/s$/, "")),
-      callTps == null ? "" : text.callTitle(format(callTps)),
-      outputThroughput == null || speedFromThroughput ? "" : text.throughputTitle(format(outputThroughput)),
-      text.cacheTitle(format(cache)),
-      dailyTitle,
-      text.contextTitle(format(context)),
-      contextWindow > 0 ? text.windowTitle(codexPlusUsageFormatNumber(contextWindow)) : "",
-    ].filter(Boolean).join(" · "));
-    node.setAttribute("aria-label", `${text.aria}${text.separator}${[speedTitle, text.ttft(firstToken), text.cache(cache), dailyText, context].join(text.comma)}`);
+    node.removeAttribute("title");
+    node.setAttribute("aria-label", `${text.aria}${text.separator}${[
+      speedDisplay.source === "live" ? `≈ ${speed} tok/s` : text.speed(speed),
+      text.ttft(firstToken),
+      text.cache(cache),
+      dailyText,
+      context,
+    ].join(text.comma)}`);
   }
 
   /** 把 token 角标放到本轮最后一个已完成 assistant 动作栏，和原生时间提示同一行。 */

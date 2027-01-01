@@ -106,10 +106,6 @@ test("今日总量遵循 Codex++ 用量面板口径，缓存输入不重复相�
   assert.equal(snapshot.allInput, 120_000_000);
   assert.equal(snapshot.allOutput, 500_000);
   assert.equal(api.codexPlusUsageCompactNumber(snapshot.total), "13.1M");
-  const title = api.codexPlusUsageText().dailyTitle(snapshot);
-  assert.match(title, /今日 Token 总量 13,072,000/);
-  assert.match(title, /缓存输入 12,000,000/);
-  assert.match(title, /请求 95（失败 2）/);
   assert.equal(api.codexPlusUsageText().month("40.2M"), "本月 Token 40.2M");
   assert.equal(api.codexPlusUsageText().total("120.5M"), "总 Token 120.5M");
   const tooltip = api.codexPlusUsageText().dailyTooltip(snapshot);
