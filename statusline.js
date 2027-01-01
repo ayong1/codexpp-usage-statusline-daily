@@ -109,24 +109,18 @@
         ttft: (value) => `首响应 ${value}`,
         ttftTooltip: (detail, active) => {
           const seconds = (value) => value == null ? "--" : `${(Math.max(0, Number(value)) / 1000).toFixed(1)}s`;
-          const lines = [];
-          if (detail?.averageMs != null) lines.push(`首响应延迟 · 最近平均 ${seconds(detail.averageMs)}`);
-          else lines.push("首响应延迟");
-          lines.push("", "当前请求");
-          if (!active) lines.push("当前空闲");
-          else if (active.firstTokenMs != null) lines.push(`本次首响应 ${seconds(active.firstTokenMs)}`);
-          else lines.push(`已等待 ${seconds(active.elapsedMs)}，尚未收到首响应`);
+          const lines = [`首响应 · 最近平均 ${seconds(detail?.averageMs)}`];
+          if (!active) lines.push("当前请求：空闲");
+          else if (active.firstTokenMs != null) lines.push(`当前请求：本次首响应 ${seconds(active.firstTokenMs)}`);
+          else lines.push(`当前请求：等待首响应 ${seconds(active.elapsedMs)}`);
           if (detail?.latest) {
-            lines.push("", "最近一次", `首响应 ${seconds(detail.latest.firstTokenMs)}`);
-            if (detail.latest.totalMs != null) lines.push(`总耗时 ${seconds(detail.latest.totalMs)}`);
-            if (detail.latest.generationMs != null) lines.push(`首响应后生成 ${seconds(detail.latest.generationMs)}`);
+            lines.push(`最近一次：首响应 ${seconds(detail.latest.firstTokenMs)}${detail.latest.totalMs == null ? "" : ` · 总耗时 ${seconds(detail.latest.totalMs)}`}`);
           }
           if (detail?.samples > 0) {
-            lines.push("", "最近样本", `范围 ${seconds(detail.minMs)} – ${seconds(detail.maxMs)}`, `有效请求 ${detail.samples} 次`);
+            lines.push(`最近范围：${seconds(detail.minMs)} – ${seconds(detail.maxMs)} · ${detail.samples} 次有效请求`);
           } else {
-            lines.push("", "暂无已完成样本");
+            lines.push("最近范围：暂无已完成样本");
           }
-          lines.push("", "最近最多 10 次成功请求按输出 Token 加权");
           return lines.join("\n");
         },
         cache: (value) => `缓存命中 ${value}`,
@@ -174,24 +168,18 @@
         ttft: (value) => `first response ${value}`,
         ttftTooltip: (detail, active) => {
           const seconds = (value) => value == null ? "--" : `${(Math.max(0, Number(value)) / 1000).toFixed(1)}s`;
-          const lines = [];
-          if (detail?.averageMs != null) lines.push(`First-response latency · recent average ${seconds(detail.averageMs)}`);
-          else lines.push("First-response latency");
-          lines.push("", "Current request");
-          if (!active) lines.push("Idle");
-          else if (active.firstTokenMs != null) lines.push(`Current first response ${seconds(active.firstTokenMs)}`);
-          else lines.push(`Waiting ${seconds(active.elapsedMs)}; no first response yet`);
+          const lines = [`First response · recent average ${seconds(detail?.averageMs)}`];
+          if (!active) lines.push("Current request: idle");
+          else if (active.firstTokenMs != null) lines.push(`Current request: first response ${seconds(active.firstTokenMs)}`);
+          else lines.push(`Current request: waiting for first response ${seconds(active.elapsedMs)}`);
           if (detail?.latest) {
-            lines.push("", "Latest completed request", `First response ${seconds(detail.latest.firstTokenMs)}`);
-            if (detail.latest.totalMs != null) lines.push(`Total ${seconds(detail.latest.totalMs)}`);
-            if (detail.latest.generationMs != null) lines.push(`Generation after first response ${seconds(detail.latest.generationMs)}`);
+            lines.push(`Latest: first response ${seconds(detail.latest.firstTokenMs)}${detail.latest.totalMs == null ? "" : ` · total ${seconds(detail.latest.totalMs)}`}`);
           }
           if (detail?.samples > 0) {
-            lines.push("", "Recent samples", `Range ${seconds(detail.minMs)} – ${seconds(detail.maxMs)}`, `${detail.samples} valid requests`);
+            lines.push(`Recent range: ${seconds(detail.minMs)} – ${seconds(detail.maxMs)} · ${detail.samples} valid requests`);
           } else {
-            lines.push("", "No completed samples yet");
+            lines.push("Recent range: no completed samples yet");
           }
-          lines.push("", "Up to 10 recent successful requests, weighted by output tokens");
           return lines.join("\n");
         },
         cache: (value) => `cache hit ${value}`,
