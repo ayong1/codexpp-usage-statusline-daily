@@ -114,7 +114,7 @@
           if (source === "live") {
             const lines = [`当前实时估算 ≈ ${value} tok/s`];
             if (live?.estimatedOutputTokens != null && live?.decodeElapsedMs != null) {
-              lines.push(`已估算输出 ${codexPlusUsageFormatNumber(live.estimatedOutputTokens)} tokens · 首响应后 ${(live.decodeElapsedMs / 1000).toFixed(1)}s`);
+              lines.push(`已估算输出 ${codexPlusUsageTokenNumber(live.estimatedOutputTokens)} tokens · 首响应后 ${(live.decodeElapsedMs / 1000).toFixed(1)}s`);
             }
             if (decode?.averageTps != null) {
               lines.push(`近期平均生成 ${rate(decode.averageTps)}`);
@@ -156,9 +156,9 @@
           if (!detail?.calls || detail.percent == null) return "本轮暂时没有缓存数据";
           return [
             `本轮缓存命中 ${detail.percent.toFixed(1)}%`,
-            `输入 Token ${codexPlusUsageFormatNumber(detail.input)}`,
-            `缓存读取 ${codexPlusUsageFormatNumber(detail.cached)}`,
-            `未缓存输入 ${codexPlusUsageFormatNumber(detail.uncached)}`,
+            `输入 Token ${codexPlusUsageTokenNumber(detail.input)}`,
+            `缓存读取 ${codexPlusUsageTokenNumber(detail.cached)}`,
+            `未缓存输入 ${codexPlusUsageTokenNumber(detail.uncached)}`,
             `模型调用 ${codexPlusUsageFormatNumber(detail.calls)} 次`,
             `最近一次命中 ${detail.latestPercent == null ? "--" : `${detail.latestPercent.toFixed(1)}%`}`,
           ].join("\n");
@@ -169,11 +169,11 @@
         dailyTooltip: (daily) => {
           if (!daily?.available) return daily?.pending ? "正在读取累计 Token…" : (daily?.message || "Codex++ 用量统计不可用");
           return [
-            `总 Token ${codexPlusUsageFormatNumber(daily.allTotal)}`,
-            `输入 ${codexPlusUsageFormatNumber(daily.allInput)} · 输出 ${codexPlusUsageFormatNumber(daily.allOutput)}`,
-            daily.allCachedKnown ? `缓存输入 ${codexPlusUsageFormatNumber(daily.allCached)}` : "",
+            `总 Token ${codexPlusUsageTokenNumber(daily.allTotal)}`,
+            `输入 ${codexPlusUsageTokenNumber(daily.allInput)} · 输出 ${codexPlusUsageTokenNumber(daily.allOutput)}`,
+            daily.allCachedKnown ? `缓存输入 ${codexPlusUsageTokenNumber(daily.allCached)}` : "",
             daily.allCalls > 0 ? `请求 ${codexPlusUsageFormatNumber(daily.allCalls)}${daily.allErrors > 0 ? `（失败 ${codexPlusUsageFormatNumber(daily.allErrors)}）` : ""}` : "",
-            `本月 ${codexPlusUsageFormatNumber(daily.monthTotal)} · 今日 ${codexPlusUsageFormatNumber(daily.total)}`,
+            `本月 ${codexPlusUsageTokenNumber(daily.monthTotal)} · 今日 ${codexPlusUsageTokenNumber(daily.total)}`,
             "点击切换：今日 → 本月 → 总计",
           ].filter(Boolean).join("\n");
         },
@@ -184,8 +184,8 @@
           }
           return [
             `上下文占用 ${detail.percent == null ? "--" : `${detail.percent.toFixed(1)}%`}`,
-            `已用 ${codexPlusUsageFormatNumber(detail.used)} / ${codexPlusUsageFormatNumber(detail.window)} tokens`,
-            `剩余 ${detail.remaining == null ? "--" : codexPlusUsageFormatNumber(detail.remaining)} tokens`,
+            `已用 ${codexPlusUsageTokenNumber(detail.used)} / ${codexPlusUsageTokenNumber(detail.window)} tokens`,
+            `剩余 ${detail.remaining == null ? "--" : codexPlusUsageTokenNumber(detail.remaining)} tokens`,
           ].join("\n");
         },
         turnUsage: (value) => `${value} tokens`,
@@ -193,12 +193,12 @@
         separator: "：",
         comma: "，",
         turnUsageTitle: (usage) => [
-          `本条消息 ${codexPlusUsageFormatNumber(usage.total)} tokens`,
-          `输入 ${codexPlusUsageFormatNumber(usage.input)}`,
-          `缓存输入 ${codexPlusUsageFormatNumber(usage.cached)}`,
-          `输出 ${codexPlusUsageFormatNumber(usage.output)}`,
-          usage.reasoning > 0 ? `推理 ${codexPlusUsageFormatNumber(usage.reasoning)}` : "",
-          usage.contextLimit > 0 ? `上下文 ${codexPlusUsageFormatNumber(usage.total)} / ${codexPlusUsageFormatNumber(usage.contextLimit)}` : "",
+          `本条消息 ${codexPlusUsageTokenNumber(usage.total)} tokens`,
+          `输入 ${codexPlusUsageTokenNumber(usage.input)}`,
+          `缓存输入 ${codexPlusUsageTokenNumber(usage.cached)}`,
+          `输出 ${codexPlusUsageTokenNumber(usage.output)}`,
+          usage.reasoning > 0 ? `推理 ${codexPlusUsageTokenNumber(usage.reasoning)}` : "",
+          usage.contextLimit > 0 ? `上下文 ${codexPlusUsageTokenNumber(usage.total)} / ${codexPlusUsageTokenNumber(usage.contextLimit)}` : "",
         ].filter(Boolean).join(" · "),
       }
       : {
@@ -208,7 +208,7 @@
           if (source === "live") {
             const lines = [`Current live estimate ≈ ${value} tok/s`];
             if (live?.estimatedOutputTokens != null && live?.decodeElapsedMs != null) {
-              lines.push(`Estimated output ${codexPlusUsageFormatNumber(live.estimatedOutputTokens)} tokens · ${(live.decodeElapsedMs / 1000).toFixed(1)}s after first response`);
+              lines.push(`Estimated output ${codexPlusUsageTokenNumber(live.estimatedOutputTokens)} tokens · ${(live.decodeElapsedMs / 1000).toFixed(1)}s after first response`);
             }
             if (decode?.averageTps != null) {
               lines.push(`Recent average generation ${rate(decode.averageTps)}`);
@@ -250,9 +250,9 @@
           if (!detail?.calls || detail.percent == null) return "No cache data for this turn yet";
           return [
             `This turn cache hit ${detail.percent.toFixed(1)}%`,
-            `input tokens ${codexPlusUsageFormatNumber(detail.input)}`,
-            `cache read ${codexPlusUsageFormatNumber(detail.cached)}`,
-            `uncached input ${codexPlusUsageFormatNumber(detail.uncached)}`,
+            `input tokens ${codexPlusUsageTokenNumber(detail.input)}`,
+            `cache read ${codexPlusUsageTokenNumber(detail.cached)}`,
+            `uncached input ${codexPlusUsageTokenNumber(detail.uncached)}`,
             `model calls ${codexPlusUsageFormatNumber(detail.calls)}`,
             `latest call hit ${detail.latestPercent == null ? "--" : `${detail.latestPercent.toFixed(1)}%`}`,
           ].join("\n");
@@ -263,11 +263,11 @@
         dailyTooltip: (daily) => {
           if (!daily?.available) return daily?.pending ? "Loading cumulative tokens…" : (daily?.message || "Codex++ usage statistics unavailable");
           return [
-            `All-time total ${codexPlusUsageFormatNumber(daily.allTotal)} tokens`,
-            `input ${codexPlusUsageFormatNumber(daily.allInput)} · output ${codexPlusUsageFormatNumber(daily.allOutput)}`,
-            daily.allCachedKnown ? `cached input ${codexPlusUsageFormatNumber(daily.allCached)}` : "",
+            `All-time total ${codexPlusUsageTokenNumber(daily.allTotal)} tokens`,
+            `input ${codexPlusUsageTokenNumber(daily.allInput)} · output ${codexPlusUsageTokenNumber(daily.allOutput)}`,
+            daily.allCachedKnown ? `cached input ${codexPlusUsageTokenNumber(daily.allCached)}` : "",
             daily.allCalls > 0 ? `requests ${codexPlusUsageFormatNumber(daily.allCalls)}${daily.allErrors > 0 ? ` (${codexPlusUsageFormatNumber(daily.allErrors)} failed)` : ""}` : "",
-            `month ${codexPlusUsageFormatNumber(daily.monthTotal)} · today ${codexPlusUsageFormatNumber(daily.total)}`,
+            `month ${codexPlusUsageTokenNumber(daily.monthTotal)} · today ${codexPlusUsageTokenNumber(daily.total)}`,
             "Click to switch: today → month → all-time",
           ].filter(Boolean).join("\n");
         },
@@ -278,8 +278,8 @@
           }
           return [
             `Context used ${detail.percent == null ? "--" : `${detail.percent.toFixed(1)}%`}`,
-            `Used ${codexPlusUsageFormatNumber(detail.used)} / ${codexPlusUsageFormatNumber(detail.window)} tokens`,
-            `Remaining ${detail.remaining == null ? "--" : codexPlusUsageFormatNumber(detail.remaining)} tokens`,
+            `Used ${codexPlusUsageTokenNumber(detail.used)} / ${codexPlusUsageTokenNumber(detail.window)} tokens`,
+            `Remaining ${detail.remaining == null ? "--" : codexPlusUsageTokenNumber(detail.remaining)} tokens`,
           ].join("\n");
         },
         turnUsage: (value) => `${value} tokens`,
@@ -287,12 +287,12 @@
         separator: ": ",
         comma: ", ",
         turnUsageTitle: (usage) => [
-          `This message used ${codexPlusUsageFormatNumber(usage.total)} tokens`,
-          `input ${codexPlusUsageFormatNumber(usage.input)}`,
-          `cached input ${codexPlusUsageFormatNumber(usage.cached)}`,
-          `output ${codexPlusUsageFormatNumber(usage.output)}`,
-          usage.reasoning > 0 ? `reasoning ${codexPlusUsageFormatNumber(usage.reasoning)}` : "",
-          usage.contextLimit > 0 ? `context ${codexPlusUsageFormatNumber(usage.total)} / ${codexPlusUsageFormatNumber(usage.contextLimit)}` : "",
+          `This message used ${codexPlusUsageTokenNumber(usage.total)} tokens`,
+          `input ${codexPlusUsageTokenNumber(usage.input)}`,
+          `cached input ${codexPlusUsageTokenNumber(usage.cached)}`,
+          `output ${codexPlusUsageTokenNumber(usage.output)}`,
+          usage.reasoning > 0 ? `reasoning ${codexPlusUsageTokenNumber(usage.reasoning)}` : "",
+          usage.contextLimit > 0 ? `context ${codexPlusUsageTokenNumber(usage.total)} / ${codexPlusUsageTokenNumber(usage.contextLimit)}` : "",
         ].filter(Boolean).join(" · "),
       };
   }
@@ -304,15 +304,38 @@
       : "--";
   }
 
+  function codexPlusUsageUsesChineseUnits() {
+    return String(document.documentElement?.lang || navigator.language || "").toLowerCase().startsWith("zh");
+  }
+
+  function codexPlusUsageChineseTokenNumber(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0) return "--";
+    if (number < 10_000) return Math.round(number).toLocaleString(document.documentElement?.lang || navigator.language || undefined);
+    const units = [[100_000_000, "亿"], [10_000_000, "千万"], [10_000, "万"]];
+    for (const [divisor, suffix] of units) {
+      const rounded = Math.round((number / divisor + Number.EPSILON) * 100) / 100;
+      if (rounded < 1) continue;
+      const text = rounded.toFixed(2).replace(/\.0+$|(\.\d*?)0+$/, "$1");
+      return `${text}${suffix}`;
+    }
+    return Math.round(number).toLocaleString(document.documentElement?.lang || navigator.language || undefined);
+  }
+
   function codexPlusUsageCompactNumber(value) {
     const number = Number(value);
     if (!Number.isFinite(number) || number < 0) return "--";
+    if (codexPlusUsageUsesChineseUnits()) return codexPlusUsageChineseTokenNumber(number);
     if (number < 1000) return Math.round(number).toLocaleString(document.documentElement?.lang || navigator.language || undefined);
     const units = [[1_000_000_000, "B"], [1_000_000, "M"], [1_000, "K"]];
     const [divisor, suffix] = units.find(([unit]) => number >= unit);
     const scaled = number / divisor;
     const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
     return `${scaled.toFixed(digits).replace(/\.0+$|(\.\d*?)0+$/, "$1")}${suffix}`;
+  }
+
+  function codexPlusUsageTokenNumber(value) {
+    return codexPlusUsageCompactNumber(value);
   }
 
   function codexPlusUsageLocalDateKey(timestamp = Date.now()) {
@@ -1406,7 +1429,7 @@
       if (badge.parentElement !== row || badge.nextElementSibling !== time) {
         row.insertBefore(badge, time || null);
       }
-      const total = text.turnUsage(codexPlusUsageFormatNumber(usage.total));
+      const total = text.turnUsage(codexPlusUsageTokenNumber(usage.total));
       badge.textContent = total;
       badge.setAttribute("aria-label", total);
       badge.setAttribute("title", text.turnUsageTitle(usage));

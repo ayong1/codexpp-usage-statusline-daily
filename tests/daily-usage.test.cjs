@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "statusline.js"), "utf8");
 
-function createHarness() {
+function createHarness(language = "zh-CN") {
   let now = new Date(2026, 11, 31, 12, 0, 0).getTime();
   class FixedDate extends Date {
     constructor(...args) {
@@ -20,8 +20,8 @@ function createHarness() {
   }
   const sandbox = {
     console,
-    document: { documentElement: { lang: "zh-CN" } },
-    navigator: { language: "zh-CN" },
+    document: { documentElement: { lang: language } },
+    navigator: { language },
     Date: FixedDate,
     Map,
     Set,
@@ -46,6 +46,7 @@ function createHarness() {
       codexPlusUsageSpeedDisplay,
       codexPlusUsageState,
       codexPlusUsageText,
+      codexPlusUsageTokenNumber,
       codexPlusUsageToggleDailyView,
       codexPlusUsageHost,
       setSyncPlacement(fn) { codexPlusUsageSyncPlacement = fn; },
@@ -106,13 +107,14 @@ test("今日总量遵循 Codex++ 用量面板口径，缓存输入不重复相�
   assert.equal(snapshot.allTotal, 120_500_000);
   assert.equal(snapshot.allInput, 120_000_000);
   assert.equal(snapshot.allOutput, 500_000);
-  assert.equal(api.codexPlusUsageCompactNumber(snapshot.total), "13.1M");
+  assert.equal(api.codexPlusUsageCompactNumber(snapshot.total), "1.31千万");
   assert.equal(api.codexPlusUsageText().month("40.2M"), "本月 Token 40.2M");
   assert.equal(api.codexPlusUsageText().total("120.5M"), "总 Token 120.5M");
   const tooltip = api.codexPlusUsageText().dailyTooltip(snapshot);
-  assert.match(tooltip, /总 Token 120,500,000/);
+  assert.match(tooltip, /总 Token 1.21亿/);
+  assert.match(tooltip, /输入 1.2亿 · 输出 50万/);
   assert.match(tooltip, /请求 720（失败 8）/);
-  assert.match(tooltip, /本月 40,200,000 · 今日 13,072,000/);
+  assert.match(tooltip, /本月 4.02千万 · 今日 1.31千万/);
   assert.match(tooltip, /今日 → 本月 → 总计/);
 });
 
@@ -292,8 +294,8 @@ test("上下文弹框只显示占用率、已用窗口和剩余 Token 三行", (
   const lines = api.codexPlusUsageText().contextTooltip(snapshot.contextDetail).split("\n");
   assert.deepEqual(lines, [
     "上下文占用 72.0%",
-    "已用 147,456 / 204,800 tokens",
-    "剩余 57,344 tokens",
+    "已用 14.75万 / 20.48万 tokens",
+    "剩余 5.73万 tokens",
   ]);
 });
 
@@ -317,7 +319,18 @@ test("缺少 totalTokens 时回退为输入加输出", () => {
     totals: { inputTokens: 1200, outputTokens: 34, cachedTokens: 800, cachedKnown: true },
   }, "2026-12-31");
   assert.equal(snapshot.total, 1234);
-  assert.equal(api.codexPlusUsageCompactNumber(snapshot.total), "1.23K");
+  assert.equal(api.codexPlusUsageCompactNumber(snapshot.total), "1,234");
+});
+
+test("大数字在中文界面折合为亿、千万和万，英文界面保留 K/M/B", () => {
+  const zh = createHarness("zh-CN").api;
+  assert.equal(zh.codexPlusUsageTokenNumber(411_471_778), "4.11亿");
+  assert.equal(zh.codexPlusUsageTokenNumber(18_166_813), "1.82千万");
+  assert.equal(zh.codexPlusUsageTokenNumber(894_121), "89.41万");
+  assert.equal(zh.codexPlusUsageTokenNumber(1_234), "1,234");
+  const en = createHarness("en-US").api;
+  assert.equal(en.codexPlusUsageTokenNumber(13_072_000), "13.1M");
+  assert.equal(en.codexPlusUsageTokenNumber(411_471_778), "411M");
 });
 
 test("后台不可用时保留可读原因", () => {
