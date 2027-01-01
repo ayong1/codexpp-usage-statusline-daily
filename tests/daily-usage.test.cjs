@@ -191,8 +191,8 @@ test("速度弹框在生成中对比实时估算与真实值，空闲时显示�
   });
   assert.match(liveTip, /当前实时估算 ≈ 300 tok\/s/);
   assert.match(liveTip, /已估算输出 900 tokens · 首响应后 3\.0s/);
-  assert.match(liveTip, /近期真实均值 200 tok\/s/);
-  assert.match(liveTip, /最近一次真实值 200 tok\/s/);
+  assert.match(liveTip, /近期平均生成 200 tok\/s/);
+  assert.match(liveTip, /上次回复 200 tok\/s/);
 
   const idleSnapshot = api.codexPlusUsageSnapshot({ threadId: "thread-test", events: [], requests, liveRequests: [] });
   const idleDisplay = api.codexPlusUsageSpeedDisplay(idleSnapshot);
@@ -203,9 +203,9 @@ test("速度弹框在生成中对比实时估算与真实值，空闲时显示�
     live: idleSnapshot.liveSpeedDetail,
     decode: idleSnapshot.decodeDetail,
   });
-  assert.match(idleTip, /近期解码速度 200 tok\/s/);
-  assert.match(idleTip, /最近一次 200 tok\/s/);
-  assert.match(idleTip, /最近范围 200 tok\/s – 200 tok\/s · 1 次有效请求/);
+  assert.match(idleTip, /近期平均生成 200 tok\/s/);
+  assert.match(idleTip, /上次回复 200 tok\/s/);
+  assert.match(idleTip, /近 1 次：最慢 200 tok\/s · 最快 200 tok\/s/);
 });
 
 test("首响应弹框紧凑展示当前请求、最近一次和样本范围", () => {

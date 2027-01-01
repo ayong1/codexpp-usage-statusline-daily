@@ -117,20 +117,20 @@
               lines.push(`已估算输出 ${codexPlusUsageFormatNumber(live.estimatedOutputTokens)} tokens · 首响应后 ${(live.decodeElapsedMs / 1000).toFixed(1)}s`);
             }
             if (decode?.averageTps != null) {
-              lines.push(`近期真实均值 ${rate(decode.averageTps)}`);
-              if (decode.latestTps != null) lines.push(`最近一次真实值 ${rate(decode.latestTps)}`);
+              lines.push(`近期平均生成 ${rate(decode.averageTps)}`);
+              if (decode.latestTps != null) lines.push(`上次回复 ${rate(decode.latestTps)}`);
             } else {
               lines.push("暂无已完成真实样本");
             }
             return lines.join("\n");
           }
           if (source === "decode") {
-            const lines = [`近期解码速度 ${value} tok/s`];
-            if (decode?.latestTps != null) lines.push(`最近一次 ${rate(decode.latestTps)}`);
-            if (decode?.samples > 0) lines.push(`最近范围 ${rate(decode.minTps)} – ${rate(decode.maxTps)} · ${decode.samples} 次有效请求`);
+            const lines = [`近期平均生成 ${value} tok/s`];
+            if (decode?.latestTps != null) lines.push(`上次回复 ${rate(decode.latestTps)}`);
+            if (decode?.samples > 0) lines.push(`近 ${decode.samples} 次：最慢 ${rate(decode.minTps)} · 最快 ${rate(decode.maxTps)}`);
             return lines.join("\n");
           }
-          if (source === "throughput") return [`本轮近似吞吐 ${value} tok/s`, "暂无本地请求样本"].join("\n");
+          if (source === "throughput") return [`本轮平均生成 ${value} tok/s`, "暂无本地请求样本"].join("\n");
           return "暂时没有速度数据";
         },
         ttft: (value) => `首响应 ${value}`,
@@ -210,20 +210,20 @@
               lines.push(`Estimated output ${codexPlusUsageFormatNumber(live.estimatedOutputTokens)} tokens · ${(live.decodeElapsedMs / 1000).toFixed(1)}s after first response`);
             }
             if (decode?.averageTps != null) {
-              lines.push(`Recent real average ${rate(decode.averageTps)}`);
-              if (decode.latestTps != null) lines.push(`Latest real value ${rate(decode.latestTps)}`);
+              lines.push(`Recent average generation ${rate(decode.averageTps)}`);
+              if (decode.latestTps != null) lines.push(`Last reply ${rate(decode.latestTps)}`);
             } else {
               lines.push("No completed real sample yet");
             }
             return lines.join("\n");
           }
           if (source === "decode") {
-            const lines = [`Recent decode speed ${value} tok/s`];
-            if (decode?.latestTps != null) lines.push(`Latest ${rate(decode.latestTps)}`);
-            if (decode?.samples > 0) lines.push(`Recent range ${rate(decode.minTps)} – ${rate(decode.maxTps)} · ${decode.samples} valid requests`);
+            const lines = [`Recent average generation ${value} tok/s`];
+            if (decode?.latestTps != null) lines.push(`Last reply ${rate(decode.latestTps)}`);
+            if (decode?.samples > 0) lines.push(`Last ${decode.samples}: slowest ${rate(decode.minTps)} · fastest ${rate(decode.maxTps)}`);
             return lines.join("\n");
           }
-          if (source === "throughput") return [`Approximate turn throughput ${value} tok/s`, "No local request samples yet"].join("\n");
+          if (source === "throughput") return [`Average generation this turn ${value} tok/s`, "No local request samples yet"].join("\n");
           return "No speed data yet";
         },
         ttft: (value) => `first response ${value}`,
