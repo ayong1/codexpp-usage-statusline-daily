@@ -196,6 +196,32 @@ test("首响应弹框紧凑展示当前请求、最近一次和样本范围", ()
   assert.match(generatingTip, /当前请求：本次首响应 3\.2s/);
 });
 
+test("上下文弹框只显示占用率、已用窗口和剩余 Token 三行", () => {
+  const { api } = createHarness();
+  const snapshot = api.codexPlusUsageSnapshot({
+    threadId: "thread-context",
+    events: [{
+      t: "2026-12-31T04:00:00.000Z",
+      turn_id: "turn-1",
+      total_tokens: 147_456,
+      context_window: 204_800,
+    }],
+    requests: [],
+    liveRequests: [],
+  });
+  assert.equal(snapshot.context, 72);
+  assert.equal(snapshot.contextDetail.percent, 72);
+  assert.equal(snapshot.contextDetail.used, 147_456);
+  assert.equal(snapshot.contextDetail.window, 204_800);
+  assert.equal(snapshot.contextDetail.remaining, 57_344);
+  const lines = api.codexPlusUsageText().contextTooltip(snapshot.contextDetail).split("\n");
+  assert.deepEqual(lines, [
+    "上下文占用 72.0%",
+    "已用 147,456 / 204,800 tokens",
+    "剩余 57,344 tokens",
+  ]);
+});
+
 test("缺少 totalTokens 时回退为输入加输出", () => {
   const { api } = createHarness();
   const snapshot = api.codexPlusUsageDailySnapshot({

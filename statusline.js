@@ -150,6 +150,16 @@
           ].filter(Boolean).join("\n");
         },
         context: (value) => value,
+        contextTooltip: (detail) => {
+          if (!detail || !(detail.window > 0)) {
+            return ["上下文占用 --", "已用 -- / -- tokens", "剩余 -- tokens"].join("\n");
+          }
+          return [
+            `上下文占用 ${detail.percent == null ? "--" : `${detail.percent.toFixed(1)}%`}`,
+            `已用 ${codexPlusUsageFormatNumber(detail.used)} / ${codexPlusUsageFormatNumber(detail.window)} tokens`,
+            `剩余 ${detail.remaining == null ? "--" : codexPlusUsageFormatNumber(detail.remaining)} tokens`,
+          ].join("\n");
+        },
         turnUsage: (value) => `${value} tokens`,
         aria: "用量状态栏",
         separator: "：",
@@ -209,6 +219,16 @@
           ].filter(Boolean).join("\n");
         },
         context: (value) => value,
+        contextTooltip: (detail) => {
+          if (!detail || !(detail.window > 0)) {
+            return ["Context used --", "Used -- / -- tokens", "Remaining -- tokens"].join("\n");
+          }
+          return [
+            `Context used ${detail.percent == null ? "--" : `${detail.percent.toFixed(1)}%`}`,
+            `Used ${codexPlusUsageFormatNumber(detail.used)} / ${codexPlusUsageFormatNumber(detail.window)} tokens`,
+            `Remaining ${detail.remaining == null ? "--" : codexPlusUsageFormatNumber(detail.remaining)} tokens`,
+          ].join("\n");
+        },
         turnUsage: (value) => `${value} tokens`,
         aria: "Usage status line",
         separator: ": ",
@@ -457,6 +477,15 @@
     parts.cache.item.setAttribute("aria-describedby", cacheTooltip.id);
     parts.cache.item.appendChild(cacheTooltip);
     parts.cache.tooltip = cacheTooltip;
+    const contextTooltip = document.createElement("span");
+    contextTooltip.className = "codex-plus-usage-tooltip";
+    contextTooltip.id = `${codexPlusUsageStatusLineId}-context-tooltip`;
+    contextTooltip.setAttribute("role", "tooltip");
+    parts.context.item.tabIndex = 0;
+    parts.context.item.dataset.tooltip = "true";
+    parts.context.item.setAttribute("aria-describedby", contextTooltip.id);
+    parts.context.item.appendChild(contextTooltip);
+    parts.context.tooltip = contextTooltip;
     codexPlusUsageState.parts = parts;
     return parts;
   }
@@ -1074,6 +1103,14 @@
     const observedAt = Date.parse(latest.t);
     const outputThroughput = codexPlusUsageRate(events);
     const cacheDetail = codexPlusUsageTurnCacheDetail(events);
+    const contextWindow = Math.max(0, Number(latest.context_window) || 0);
+    const contextUsed = Math.max(0, Number(latest.total_tokens) || 0);
+    const contextDetail = {
+      percent: codexPlusUsagePercent(contextUsed, contextWindow),
+      used: contextUsed,
+      window: contextWindow,
+      remaining: contextWindow > 0 ? Math.max(0, contextWindow - contextUsed) : null,
+    };
     return {
       liveSpeed: live?.value ?? null,
       speed: outputThroughput,
@@ -1085,9 +1122,10 @@
       outputThroughput,
       cache: cacheDetail.percent,
       cacheDetail,
-      context: codexPlusUsagePercent(Number(latest.total_tokens), Number(latest.context_window)),
+      context: contextDetail.percent,
+      contextDetail,
       stale: Number.isFinite(observedAt) ? Date.now() - observedAt > codexPlusUsageStaleMs : false,
-      modelContextWindow: Number(latest.context_window) || 0,
+      modelContextWindow: contextWindow,
     };
   }
 
@@ -1156,10 +1194,15 @@
       ? [daily.dayKey, daily.available, daily.pending, daily.total, daily.input, daily.output, daily.cached, daily.cachedKnown, daily.calls, daily.errors, daily.monthTotal, daily.monthInput, daily.monthOutput, daily.monthCached, daily.monthCachedKnown, daily.monthCalls, daily.monthErrors, daily.allTotal, daily.allInput, daily.allOutput, daily.allCached, daily.allCachedKnown, daily.allCalls, daily.allErrors, daily.complete, daily.message].join(":")
       : "none";
     const context = snapshot?.context == null ? "--" : `${Math.round(snapshot.context)}%`;
+    const contextDetail = snapshot?.contextDetail || null;
+    const contextTooltip = text.contextTooltip(contextDetail);
+    const contextFingerprint = contextDetail
+      ? [contextDetail.percent, contextDetail.used, contextDetail.window, contextDetail.remaining].join(":")
+      : "none";
     const stale = snapshot?.stale === true;
-    const contextWindow = snapshot?.modelContextWindow || 0;
+    const contextWindow = contextDetail?.window || 0;
     // 指纹一样就不写 DOM：每秒一次无意义赋值会让 Codex 的 MutationObserver 空转。
-    const fingerprint = [speed, speedDisplay.source, firstToken, firstTokenFingerprint, cache, cacheFingerprint, dailyMode, dailyFingerprint, context, stale, contextWindow].join("|");
+    const fingerprint = [speed, speedDisplay.source, firstToken, firstTokenFingerprint, cache, cacheFingerprint, dailyMode, dailyFingerprint, context, contextFingerprint, stale, contextWindow].join("|");
     if (fingerprint === codexPlusUsageState.lastFingerprint) return;
     codexPlusUsageState.lastFingerprint = fingerprint;
 
@@ -1177,6 +1220,8 @@
     parts.daily.item.setAttribute("aria-label", `${dailyText}。${dailyTooltip.replace(/\n/g, "，")}`);
     parts.daily.tooltip.textContent = dailyTooltip;
     parts.context.value.textContent = text.context(context);
+    parts.context.tooltip.textContent = contextTooltip;
+    parts.context.item.setAttribute("aria-label", `${context}。${contextTooltip.replace(/\n/g, "，")}`);
     if (parts.ring) {
       const filled = snapshot?.context == null ? 0 : (snapshot.context / 100) * codexPlusUsageRingCircumference;
       parts.ring.setAttribute("stroke-dasharray", `${filled.toFixed(2)} ${codexPlusUsageRingCircumference}`);
