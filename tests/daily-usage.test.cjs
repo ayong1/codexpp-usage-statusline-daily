@@ -36,6 +36,7 @@ function createHarness() {
     `${source}
     globalThis.__pluginTest = {
       codexPlusUsageCompactNumber,
+      codexPlusUsageContextLevel,
       codexPlusUsageDailySnapshot,
       codexPlusUsageLocalDateKey,
       codexPlusUsageLiveSpeed,
@@ -266,6 +267,16 @@ test("上下文弹框只显示占用率、已用窗口和剩余 Token 三行", (
     "已用 147,456 / 204,800 tokens",
     "剩余 57,344 tokens",
   ]);
+});
+
+test("上下文颜色阈值在 80% 变黄、90% 变红", () => {
+  const { api } = createHarness();
+  assert.equal(api.codexPlusUsageContextLevel(null), "normal");
+  assert.equal(api.codexPlusUsageContextLevel(79.9), "normal");
+  assert.equal(api.codexPlusUsageContextLevel(80), "warning");
+  assert.equal(api.codexPlusUsageContextLevel(89.9), "warning");
+  assert.equal(api.codexPlusUsageContextLevel(90), "danger");
+  assert.equal(api.codexPlusUsageContextLevel(100), "danger");
 });
 
 test("缺少 totalTokens 时回退为输入加输出", () => {

@@ -51,6 +51,9 @@
   const codexPlusUsageMinTimingWindowMs = 50;
   /** 单路模型流不可能达到这个量级；超过时按整块回放等异常遥测丢弃。 */
   const codexPlusUsageMaxPlausibleTps = 5000;
+  /** 上下文占用的纯视觉提醒阈值；不代表模型自身限制。 */
+  const codexPlusUsageContextWarningPercent = 80;
+  const codexPlusUsageContextDangerPercent = 90;
   /** 完整 turn 用量只在进入会话和完成后刷新；短时间内虚拟滚动重挂载不必整读 rollout。 */
   const codexPlusUsageTurnUsageCacheMs = 300000;
   /** 连续失败到这个次数后停掉轮询，避免桥接不可用时每秒写诊断日志。 */
@@ -398,6 +401,10 @@
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:hover,
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:focus-visible,
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"][aria-pressed="true"]{color:var(--color-token-text-primary,#f4f4f5)}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="warning"]{color:#e2ad45}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="danger"]{color:#ed6b6b}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="warning"] svg,
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="danger"] svg{opacity:1}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 35%,transparent)}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-tooltip{position:absolute;left:50%;bottom:calc(100% + 9px);z-index:2147483000;width:max-content;max-width:min(420px,calc(100vw - 32px));padding:8px 10px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#202124;color:#f3f4f6;box-shadow:0 8px 24px rgba(0,0,0,.38);font-size:12px;font-weight:400;line-height:18px;white-space:pre-line;text-align:left;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity .12s ease,transform .12s ease,visibility .12s}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:hover .codex-plus-usage-tooltip,
@@ -821,6 +828,13 @@
   function codexPlusUsagePercent(numerator, denominator) {
     if (!(denominator > 0) || !(numerator >= 0)) return null;
     return Math.min(100, Math.max(0, (numerator / denominator) * 100));
+  }
+
+  function codexPlusUsageContextLevel(percent) {
+    if (!Number.isFinite(Number(percent)) || percent == null) return "normal";
+    if (Number(percent) >= codexPlusUsageContextDangerPercent) return "danger";
+    if (Number(percent) >= codexPlusUsageContextWarningPercent) return "warning";
+    return "normal";
   }
 
   function codexPlusUsageTimingSampleIsPlausible(outputTokens, elapsedMs) {
@@ -1289,6 +1303,7 @@
     const context = snapshot?.context == null ? "--" : `${Math.round(snapshot.context)}%`;
     const contextDetail = snapshot?.contextDetail || null;
     const contextTooltip = text.contextTooltip(contextDetail);
+    const contextLevel = codexPlusUsageContextLevel(contextDetail?.percent);
     const contextFingerprint = contextDetail
       ? [contextDetail.percent, contextDetail.used, contextDetail.window, contextDetail.remaining].join(":")
       : "none";
@@ -1316,7 +1331,9 @@
     parts.daily.tooltip.textContent = dailyTooltip;
     parts.context.value.textContent = text.context(context);
     parts.context.tooltip.textContent = contextTooltip;
-    parts.context.item.setAttribute("aria-label", `${context}。${contextTooltip.replace(/\n/g, "，")}`);
+    parts.context.item.dataset.level = contextLevel;
+    const contextState = contextLevel === "danger" ? "接近上限，" : contextLevel === "warning" ? "偏高，" : "";
+    parts.context.item.setAttribute("aria-label", `${contextState}${context}。${contextTooltip.replace(/\n/g, "，")}`);
     if (parts.ring) {
       const filled = snapshot?.context == null ? 0 : (snapshot.context / 100) * codexPlusUsageRingCircumference;
       parts.ring.setAttribute("stroke-dasharray", `${filled.toFixed(2)} ${codexPlusUsageRingCircumference}`);

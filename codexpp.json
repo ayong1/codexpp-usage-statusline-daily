@@ -1,7 +1,7 @@
 {
   "id": "usage-statusline-daily",
   "name": "用量状态栏 · 实时累计版",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "repository": "ayong1/codexpp-usage-statusline-daily",
   "description": "在输入框下方显示解码速度、首响应延迟、缓存命中率、今日/本月/累计 Token 和上下文占用，并在已完成消息旁显示该轮最后一次模型调用的 token 用量。累计值读取 Codex++ 用量面板同源的本机统计，不改变请求内容。",
   "icon": "assets/icon.png",
