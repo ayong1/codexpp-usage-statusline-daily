@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 256px; height: 256px; overflow: hidden; }
+    body {
+      display: grid; place-items: center; border-radius: 56px;
+      background:
+        radial-gradient(circle at 28% 20%, rgba(255,255,255,.38), transparent 28%),
+        linear-gradient(145deg, #71efc1 0%, #3ec899 42%, #238769 100%);
+    }
+    .card {
+      width: 176px; height: 176px; border-radius: 43px;
+      background: rgba(11, 47, 37, .74);
+      border: 2px solid rgba(255,255,255,.16);
+      box-shadow: 0 22px 40px rgba(4, 45, 32, .34), inset 0 2px 0 rgba(255,255,255,.12);
+      display: grid; place-items: center;
+    }
+    svg { width: 120px; height: 120px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <rect x="14" y="67" width="17" height="35" rx="6" fill="#d9fff1"/>
+      <rect x="40" y="45" width="17" height="57" rx="6" fill="#f2fff9"/>
+      <rect x="66" y="26" width="17" height="76" rx="6" fill="#ffffff"/>
+      <rect x="92" y="52" width="17" height="50" rx="6" fill="#d9fff1" opacity=".84"/>
+      <path d="M18 41c15-15 31-22 48-22 17 0 31 6 40 17" stroke="#92f4d2" stroke-width="7" stroke-linecap="round"/>
+      <path d="M97 24l10 14-17 2" fill="#92f4d2"/>
+    </svg>
+  </div>
+</body>
+</html>

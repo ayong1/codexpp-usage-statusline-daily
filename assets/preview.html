@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1280, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; }
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+      color: #f3f5f4;
+      background:
+        radial-gradient(circle at 84% 18%, rgba(54, 180, 138, .20), transparent 34%),
+        radial-gradient(circle at 13% 92%, rgba(74, 135, 117, .17), transparent 32%),
+        linear-gradient(145deg, #0b1110 0%, #101716 52%, #0b1010 100%);
+      position: relative;
+    }
+    .grid {
+      position: absolute; inset: 0; opacity: .16;
+      background-image:
+        linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: linear-gradient(to bottom, black, transparent 82%);
+    }
+    .glow {
+      position: absolute; width: 470px; height: 470px; border-radius: 50%;
+      filter: blur(80px); opacity: .15; pointer-events: none;
+    }
+    .glow.a { right: -80px; top: -170px; background: #52e0b0; }
+    .glow.b { left: -160px; bottom: -220px; background: #62a995; }
+    .topbar { position: relative; display: flex; align-items: center; padding: 42px 54px 0; gap: 18px; }
+    .mark {
+      width: 58px; height: 58px; border-radius: 17px;
+      display: grid; place-items: center;
+      background: linear-gradient(145deg, #63e6b5, #35a981);
+      box-shadow: 0 12px 34px rgba(48, 201, 151, .25), inset 0 1px 0 rgba(255,255,255,.38);
+    }
+    .mark svg { width: 34px; height: 34px; }
+    .titles { display: flex; flex-direction: column; gap: 5px; }
+    h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 720; letter-spacing: .2px; }
+    .subtitle { color: #9daaa6; font-size: 15px; letter-spacing: .5px; }
+    .version {
+      margin-left: auto; padding: 8px 13px; border-radius: 999px;
+      border: 1px solid rgba(111, 232, 190, .28); background: rgba(54, 190, 141, .1);
+      color: #8ee9c8; font-size: 13px; font-weight: 650; letter-spacing: .3px;
+    }
+    .stage { position: relative; margin: 34px 54px 0; height: 441px; }
+    .app {
+      height: 100%; border-radius: 25px; padding: 20px 22px 18px;
+      background: rgba(22, 25, 26, .93);
+      border: 1px solid rgba(255,255,255,.095);
+      box-shadow: 0 28px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04);
+      display: flex; flex-direction: column;
+    }
+    .app-head { display: flex; align-items: center; height: 34px; color: #a8b0ae; font-size: 13px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #45d493; box-shadow: 0 0 14px rgba(69,212,147,.75); margin-right: 9px; }
+    .head-spacer { flex: 1; }
+    .model { color: #cfd7d4; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,.055); }
+    .conversation { flex: 1; padding: 13px 8px 0; display: flex; flex-direction: column; gap: 12px; }
+    .user-bubble {
+      align-self: flex-end; width: 430px; padding: 12px 16px; border-radius: 15px 15px 5px 15px;
+      background: #27302e; color: #dbe2df; font-size: 14px;
+    }
+    .answer { width: 620px; padding-left: 4px; display: flex; flex-direction: column; gap: 9px; }
+    .answer-head { display: flex; align-items: center; gap: 8px; color: #82dcbb; font-size: 12px; font-weight: 650; letter-spacing: .3px; }
+    .spark { width: 17px; height: 17px; border-radius: 6px; background: rgba(92, 222, 176, .14); display: grid; place-items: center; }
+    .line { height: 8px; border-radius: 6px; background: linear-gradient(90deg, rgba(218,226,223,.28), rgba(218,226,223,.13)); }
+    .line:nth-of-type(2) { width: 91%; }
+    .line:nth-of-type(3) { width: 76%; }
+    .line:nth-of-type(4) { width: 48%; }
+    .answer-foot { display: flex; align-items: center; gap: 10px; margin-top: 1px; color: #7e8b87; font-size: 11px; }
+    .token-badge { color: #91a29d; background: rgba(255,255,255,.045); padding: 3px 7px; border-radius: 6px; }
+    .composer-wrap { position: relative; margin-top: auto; }
+    .composer {
+      height: 70px; border-radius: 18px; border: 1px solid rgba(255,255,255,.11);
+      background: #252829; display: flex; align-items: center; padding: 0 16px 0 19px;
+      color: #9aa3a1; font-size: 15px;
+      box-shadow: 0 8px 25px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.025);
+    }
+    .composer-tools { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .tool { width: 31px; height: 31px; border-radius: 9px; background: rgba(255,255,255,.055); display: grid; place-items: center; color: #b9c3c0; }
+    .send { width: 34px; height: 34px; border-radius: 50%; background: #eef3f1; color: #18201e; display: grid; place-items: center; font-weight: 800; }
+    .statusbar {
+      height: 47px; margin: 0 7px -7px; border-radius: 0 0 15px 15px;
+      border-top: 1px solid rgba(255,255,255,.075);
+      background: #131515; display: flex; align-items: center; justify-content: center; gap: 24px;
+      color: #b9c1bf; font-size: 13px; font-variant-numeric: tabular-nums;
+      box-shadow: 0 9px 18px rgba(0,0,0,.2);
+    }
+    .metric { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .metric svg { width: 18px; height: 18px; stroke: #aeb7b4; fill: none; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+    .metric strong { color: #f1f4f3; font-weight: 660; }
+    .metric.active { position: relative; color: #f4f7f6; }
+    .metric.active strong { color: #fff; }
+    .tooltip {
+      position: absolute; left: 50%; bottom: 31px; transform: translateX(-50%);
+      width: 410px; padding: 15px 17px 14px; border-radius: 13px;
+      background: #202423; border: 1px solid rgba(255,255,255,.15);
+      box-shadow: 0 18px 46px rgba(0,0,0,.55);
+      color: #e6ecea; font-size: 13px; line-height: 1.55;
+    }
+    .tooltip:after {
+      content: ""; position: absolute; left: 50%; bottom: -6px; width: 11px; height: 11px;
+      transform: translateX(-50%) rotate(45deg); background: #202423;
+      border-right: 1px solid rgba(255,255,255,.15); border-bottom: 1px solid rgba(255,255,255,.15);
+    }
+    .tip-title { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.09); padding-bottom: 8px; margin-bottom: 7px; }
+    .tip-title span { color: #9eaaa6; font-size: 12px; }
+    .tip-title b { font-size: 19px; color: #9bf0d1; font-weight: 720; letter-spacing: .2px; }
+    .tip-row { display: flex; justify-content: space-between; color: #b9c4c1; }
+    .tip-row b { color: #eef3f1; font-weight: 600; }
+    .tip-hint { margin-top: 8px; color: #7f908a; font-size: 11px; }
+    .features { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 23px 54px 0; }
+    .feature {
+      min-height: 91px; border-radius: 16px; padding: 16px 18px;
+      border: 1px solid rgba(255,255,255,.085); background: rgba(255,255,255,.032);
+      display: flex; gap: 13px; align-items: flex-start;
+    }
+    .f-icon { width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto; display: grid; place-items: center; color: #73dfb9; background: rgba(83, 213, 169, .11); }
+    .feature h3 { margin: 0 0 4px; font-size: 15px; color: #ecf2ef; }
+    .feature p { margin: 0; font-size: 12px; line-height: 1.55; color: #91a09b; }
+    .footer { display: none; }
+    .tag { color: #77bc9f; }
+  </style>
+</head>
+<body>
+  <div class="grid"></div><div class="glow a"></div><div class="glow b"></div>
+  <header class="topbar">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 40 40" fill="none">
+        <rect x="5" y="23" width="5" height="10" rx="2" fill="#0e3025"/>
+        <rect x="14" y="16" width="5" height="17" rx="2" fill="#0e3025"/>
+        <rect x="23" y="11" width="5" height="22" rx="2" fill="#0e3025"/>
+        <rect x="32" y="19" width="5" height="14" rx="2" fill="#0e3025" opacity=".72"/>
+      </svg>
+    </div>
+    <div class="titles">
+      <h1>用量状态栏 · 实时累计版</h1>
+      <div class="subtitle">实时速度 · 上下文占用 · 今日 / 本月 / 历史累计 Token</div>
+    </div>
+    <div class="version">Codex++ 扩展 · v1.5</div>
+  </header>
+
+  <main class="stage">
+    <section class="app">
+      <div class="app-head"><span class="dot"></span><span>Codex 对话</span><span class="head-spacer"></span><span class="model">DeepSeek-V4.1-Flash</span></div>
+      <div class="conversation">
+        <div class="user-bubble">帮我看一下今天的用量，另外把状态栏做得直观一点。</div>
+        <div class="answer">
+          <div class="answer-head"><span class="spark">✦</span>CODEX++ · 用量状态栏</div>
+          <div class="line"></div><div class="line"></div><div class="line"></div>
+          <div class="answer-foot"><span>刚刚完成</span><span class="token-badge">1,324 tokens</span></div>
+        </div>
+      </div>
+      <div class="composer-wrap">
+        <div class="composer">
+          <span>描述你要完成的任务…</span>
+          <div class="composer-tools"><span class="tool">＋</span><span class="tool">⌘</span><span class="send">↑</span></div>
+        </div>
+        <div class="statusbar">
+          <span class="metric"><svg viewBox="0 0 20 20"><path d="M3 15a7.5 7.5 0 0 1 14 0"/><path d="M10 15l3.4-5"/></svg><strong>≈ 191 tok/s</strong></span>
+          <span class="metric"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 5.8V10l2.8 2"/></svg>首 token <strong>2.7s</strong></span>
+          <span class="metric"><svg viewBox="0 0 20 20"><ellipse cx="10" cy="5.2" rx="6" ry="2.5"/><path d="M4 5.2v9.2c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5.2"/><path d="M4 9.8c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/></svg>缓存命中 <strong>100.0%</strong></span>
+          <span class="metric active"><svg viewBox="0 0 20 20"><path d="M4 16v-4"/><path d="M10 16V5"/><path d="M16 16V8"/></svg>今日 Token <strong>59M</strong></span>
+          <span class="metric"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" stroke-opacity=".35"/><path d="M10 3.5a6.5 6.5 0 0 1 6.5 6.5" stroke="#8ee9c8"/></svg><strong>24%</strong></span>
+          <div class="tooltip">
+            <div class="tip-title"><span>全部历史累计 Token</span><b>237.8M</b></div>
+            <div class="tip-row"><span>输入 / 输出</span><b>236.9M / 0.9M</b></div>
+            <div class="tip-row"><span>缓存输入</span><b>230.1M</b></div>
+            <div class="tip-row"><span>本月 / 今日</span><b>9.7M / 59M</b></div>
+            <div class="tip-hint">点击切换：今日 → 本月 → 总计</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="features">
+    <div class="feature"><div class="f-icon">〰</div><div><h3>实时速度</h3><p>生成中用流式估算，完成后用真实 usage 校准。</p></div></div>
+    <div class="feature"><div class="f-icon">≡</div><div><h3>三级累计</h3><p>悬停看明细，点击切换今日、本月与历史总计。</p></div></div>
+    <div class="feature"><div class="f-icon">⌂</div><div><h3>完全本地</h3><p>只读本机 Codex++ 统计数据，不修改请求内容。</p></div></div>
+  </section>
+  <footer class="footer"><span>用量状态栏 · 实时累计版</span><span class="tag"># codexpp-extension</span></footer>
+</body>
+</html>
