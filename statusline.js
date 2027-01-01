@@ -117,8 +117,6 @@
             `未缓存输入 ${codexPlusUsageFormatNumber(detail.uncached)}`,
             `模型调用 ${codexPlusUsageFormatNumber(detail.calls)} 次`,
             `最近一次命中 ${detail.latestPercent == null ? "--" : `${detail.latestPercent.toFixed(1)}%`}`,
-            "",
-            "缓存读取越多，重复处理越少；部分供应商对缓存输入有优惠。",
           ].join("\n");
         },
         daily: (value) => `今日 Token ${value}`,
@@ -162,8 +160,6 @@
             `uncached input ${codexPlusUsageFormatNumber(detail.uncached)}`,
             `model calls ${codexPlusUsageFormatNumber(detail.calls)}`,
             `latest call hit ${detail.latestPercent == null ? "--" : `${detail.latestPercent.toFixed(1)}%`}`,
-            "",
-            "More cached input means less repeated processing; some providers discount cached input.",
           ].join("\n");
         },
         daily: (value) => `today ${value} tokens`,
