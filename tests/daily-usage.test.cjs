@@ -1,0 +1,335 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const { pathToFileURL } = require("node:url");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "statusline.js"), "utf8");
+
+function createHarness() {
+  let now = new Date(2026, 11, 31, 12, 0, 0).getTime();
+  class FixedDate extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [now]));
+    }
+    static now() {
+      return now;
+    }
+  }
+  const sandbox = {
+    console,
+    document: { documentElement: { lang: "zh-CN" } },
+    navigator: { language: "zh-CN" },
+    Date: FixedDate,
+    Map,
+    Set,
+    Promise,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+  };
+  vm.runInNewContext(
+    `${source}
+    globalThis.__pluginTest = {
+      codexPlusUsageCompactNumber,
+      codexPlusUsageDailySnapshot,
+      codexPlusUsageLocalDateKey,
+      codexPlusUsageLiveSpeed,
+      codexPlusUsageRemember,
+      codexPlusUsageRefreshDaily,
+      codexPlusUsageSnapshot,
+      codexPlusUsageSpeedDisplay,
+      codexPlusUsageState,
+      codexPlusUsageText,
+      codexPlusUsageToggleDailyView,
+      codexPlusUsageHost,
+      setSyncPlacement(fn) { codexPlusUsageSyncPlacement = fn; },
+    };`,
+    sandbox,
+  );
+  return {
+    api: sandbox.__pluginTest,
+    advance(ms) {
+      now += ms;
+    },
+  };
+}
+
+test("今日总量遵循 Codex++ 用量面板口径，缓存输入不重复相加", () => {
+  const { api } = createHarness();
+  const snapshot = api.codexPlusUsageDailySnapshot({
+    status: "ok",
+    source: "gateway-usage",
+    day: "2026-12-31",
+    updatedAt: 123,
+    totals: {
+      inputTokens: 13_000_000,
+      cachedTokens: 12_000_000,
+      cachedKnown: true,
+      outputTokens: 72_000,
+      totalTokens: 13_072_000,
+      calls: 95,
+      errors: 2,
+    },
+    monthTotals: {
+      inputTokens: 40_000_000,
+      cachedTokens: 38_000_000,
+      cachedKnown: true,
+      outputTokens: 200_000,
+      totalTokens: 40_200_000,
+      calls: 240,
+      errors: 3,
+    },
+    allTotals: {
+      inputTokens: 120_000_000,
+      cachedTokens: 110_000_000,
+      cachedKnown: true,
+      outputTokens: 500_000,
+      totalTokens: 120_500_000,
+      calls: 720,
+      errors: 8,
+    },
+  }, "2026-12-31");
+  assert.equal(snapshot.available, true);
+  assert.equal(snapshot.total, 13_072_000);
+  assert.equal(snapshot.input, 13_000_000);
+  assert.equal(snapshot.output, 72_000);
+  assert.equal(snapshot.cached, 12_000_000);
+  assert.equal(snapshot.monthTotal, 40_200_000);
+  assert.equal(snapshot.monthInput, 40_000_000);
+  assert.equal(snapshot.monthOutput, 200_000);
+  assert.equal(snapshot.allTotal, 120_500_000);
+  assert.equal(snapshot.allInput, 120_000_000);
+  assert.equal(snapshot.allOutput, 500_000);
+  assert.equal(api.codexPlusUsageCompactNumber(snapshot.total), "13.1M");
+  const title = api.codexPlusUsageText().dailyTitle(snapshot);
+  assert.match(title, /今日 Token 总量 13,072,000/);
+  assert.match(title, /缓存输入 12,000,000/);
+  assert.match(title, /请求 95（失败 2）/);
+  assert.equal(api.codexPlusUsageText().month("40.2M"), "本月 Token 40.2M");
+  assert.equal(api.codexPlusUsageText().total("120.5M"), "总 Token 120.5M");
+  const tooltip = api.codexPlusUsageText().dailyTooltip(snapshot);
+  assert.match(tooltip, /总 Token 120,500,000/);
+  assert.match(tooltip, /请求 720（失败 8）/);
+  assert.match(tooltip, /本月 40,200,000 · 今日 13,072,000/);
+  assert.match(tooltip, /今日 → 本月 → 总计/);
+});
+
+test("点击累计项在今日、本月与总计之间循环，再点恢复", () => {
+  const { api } = createHarness();
+  api.setSyncPlacement(() => null);
+  api.codexPlusUsageState.dailyUsage = { available: true, dayKey: "2026-12-31" };
+  assert.equal(api.codexPlusUsageState.dailyView, "today");
+  api.codexPlusUsageToggleDailyView();
+  assert.equal(api.codexPlusUsageState.dailyView, "month");
+  api.codexPlusUsageToggleDailyView();
+  assert.equal(api.codexPlusUsageState.dailyView, "total");
+  api.codexPlusUsageToggleDailyView();
+  assert.equal(api.codexPlusUsageState.dailyView, "today");
+});
+
+test("缺少 totalTokens 时回退为输入加输出", () => {
+  const { api } = createHarness();
+  const snapshot = api.codexPlusUsageDailySnapshot({
+    status: "ok",
+    source: "gateway-usage",
+    day: "2026-12-31",
+    totals: { inputTokens: 1200, outputTokens: 34, cachedTokens: 800, cachedKnown: true },
+  }, "2026-12-31");
+  assert.equal(snapshot.total, 1234);
+  assert.equal(api.codexPlusUsageCompactNumber(snapshot.total), "1.23K");
+});
+
+test("后台不可用时保留可读原因", () => {
+  const { api } = createHarness();
+  const unavailable = api.codexPlusUsageDailySnapshot({
+    status: "unavailable",
+    source: "gateway-usage",
+    message: "无法读取 Codex++ 今日用量统计",
+  }, "2026-12-31");
+  assert.equal(unavailable.available, false);
+  assert.match(unavailable.message, /无法读取/);
+});
+
+test("读取用量面板同源后台并按 15 秒限频", async () => {
+  const { api, advance } = createHarness();
+  const state = api.codexPlusUsageState;
+  state.running = true;
+  state.generation = 1;
+  state.dailyFetchedAt = 0;
+  state.dailyUsage = null;
+  api.setSyncPlacement(() => null);
+  const calls = [];
+  api.codexPlusUsageHost.daily = async (day) => {
+    calls.push(day);
+    return {
+      status: "ok",
+      source: "gateway-usage",
+      day,
+      totals: { inputTokens: 1000, outputTokens: 100, totalTokens: 1100, cachedTokens: 800, cachedKnown: true },
+    };
+  };
+  await api.codexPlusUsageRefreshDaily();
+  await api.codexPlusUsageRefreshDaily();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0], "2026-12-31");
+  assert.equal(state.dailyUsage.total, 1100);
+  advance(15_001);
+  await api.codexPlusUsageRefreshDaily();
+  assert.equal(calls.length, 2);
+});
+
+test("日期键按本机日期生成", () => {
+  const { api } = createHarness();
+  assert.equal(api.codexPlusUsageLocalDateKey(new Date(2026, 11, 31, 23, 59).getTime()), "2026-12-31");
+});
+
+test("生成中优先显示当前请求的实时粗估，结束后使用真实请求速度", () => {
+  const { api } = createHarness();
+  const now = new Date(2026, 11, 31, 12, 0, 0).getTime();
+  const liveRequests = [{
+    id: "live-1",
+    threadId: "thread-test",
+    phase: "generating",
+    startedAtMs: now - 5000,
+    firstTokenMs: 2000,
+    estimatedOutputTokens: 900,
+  }];
+  const completed = [{
+    threadId: "thread-test",
+    success: true,
+    durationMs: 5000,
+    firstTokenMs: 1000,
+    usage: { outputTokens: 800 },
+  }];
+  const snapshot = api.codexPlusUsageSnapshot({ threadId: "thread-test", events: [], requests: completed, liveRequests });
+  assert.equal(snapshot.liveSpeed, 300);
+  assert.equal(snapshot.decodeSpeed, 200);
+  const display = api.codexPlusUsageSpeedDisplay(snapshot);
+  assert.equal(display.source, "live");
+  assert.equal(display.value, "300");
+});
+
+test("正在等待首 Token 或尚无流式估算时保留最近完成请求的真实速度", () => {
+  const { api } = createHarness();
+  const completed = [{
+    threadId: "thread-test",
+    success: true,
+    durationMs: 5000,
+    firstTokenMs: 1000,
+    usage: { outputTokens: 800 },
+  }];
+  const snapshot = api.codexPlusUsageSnapshot({
+    threadId: "thread-test",
+    events: [],
+    requests: completed,
+    liveRequests: [{ threadId: "thread-test", phase: "waiting", startedAtMs: Date.now() - 5000 }],
+  });
+  assert.equal(snapshot.liveSpeed, null);
+  assert.equal(api.codexPlusUsageSpeedDisplay(snapshot).source, "decode");
+  assert.equal(api.codexPlusUsageSpeedDisplay(snapshot).value, "200");
+});
+
+test("实时状态在没有 rollout 事件时也能进入渲染缓存", () => {
+  const { api } = createHarness();
+  const now = new Date(2026, 11, 31, 12, 0, 0).getTime();
+  api.codexPlusUsageState.cache.clear();
+  api.codexPlusUsageRemember("thread-live", {
+    threadId: "thread-live",
+    events: [],
+    requests: [],
+    liveRequests: [{
+      threadId: "thread-live",
+      phase: "generating",
+      startedAtMs: now - 4000,
+      firstTokenMs: 1000,
+      estimatedOutputTokens: 600,
+    }],
+  });
+  const snapshot = api.codexPlusUsageSnapshot(api.codexPlusUsageState.cache.get("thread-live"));
+  assert.equal(snapshot.liveSpeed, 200);
+});
+
+test("后台只读汇总 gateway-usage.json，覆盖当天全部请求", async () => {
+  const { default: createDailyUsage } = await import(pathToFileURL(path.join(__dirname, "..", "daily-usage.mjs")).href);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "usage-statusline-daily-"));
+  try {
+    fs.writeFileSync(path.join(dir, "gateway-usage.json"), JSON.stringify({
+      version: 1,
+      days: {
+        "2026-12-31": [{
+          calls: 1,
+          errors: 1,
+          inputTokens: 0,
+          outputTokens: 0,
+          cachedTokens: 0,
+          tokenMeteredCalls: 0,
+        }, {
+          calls: 142,
+          errors: 1,
+          inputTokens: 28_603_184,
+          outputTokens: 107_632,
+          cachedTokens: 28_199_680,
+          tokenMeteredCalls: 141,
+          cachedTokensKnownCalls: 141,
+        }],
+        "2026-12-30": [{
+          calls: 10,
+          errors: 0,
+          inputTokens: 1_000_000,
+          outputTokens: 20_000,
+          cachedTokens: 900_000,
+          tokenMeteredCalls: 10,
+          cachedTokensKnownCalls: 10,
+        }],
+        "2026-11-30": [{
+          calls: 99,
+          errors: 0,
+          inputTokens: 9_000_000,
+          outputTokens: 900_000,
+          cachedTokens: 8_000_000,
+          tokenMeteredCalls: 99,
+          cachedTokensKnownCalls: 99,
+        }],
+      },
+    }));
+    const result = await createDailyUsage({ stateDir: dir }).today({ day: "2026-12-31" });
+    assert.equal(result.status, "ok");
+    assert.equal(result.source, "gateway-usage");
+    assert.equal(result.totals.calls, 143);
+    assert.equal(result.totals.errors, 2);
+    assert.equal(result.totals.inputTokens, 28_603_184);
+    assert.equal(result.totals.outputTokens, 107_632);
+    assert.equal(result.totals.totalTokens, 28_710_816);
+    assert.equal(result.totals.cachedKnown, true);
+    assert.equal(result.monthTotals.calls, 153);
+    assert.equal(result.monthTotals.inputTokens, 29_603_184);
+    assert.equal(result.monthTotals.outputTokens, 127_632);
+    assert.equal(result.monthTotals.totalTokens, 29_730_816);
+    assert.equal(result.monthTotals.cachedKnown, true);
+    assert.equal(result.allTotals.calls, 252);
+    assert.equal(result.allTotals.inputTokens, 38_603_184);
+    assert.equal(result.allTotals.outputTokens, 1_027_632);
+    assert.equal(result.allTotals.totalTokens, 39_630_816);
+    assert.equal(result.allTotals.cachedKnown, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("后台在当天尚无记录或文件尚未生成时返回真实零值", async () => {
+  const { default: createDailyUsage } = await import(pathToFileURL(path.join(__dirname, "..", "daily-usage.mjs")).href);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "usage-statusline-empty-"));
+  try {
+    const missing = await createDailyUsage({ stateDir: dir }).today({ day: "2026-12-31" });
+    assert.equal(missing.status, "ok");
+    assert.equal(missing.totals.totalTokens, 0);
+    assert.equal(missing.totals.calls, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
