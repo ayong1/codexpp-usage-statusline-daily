@@ -162,6 +162,25 @@ test("缓存命中弹框展示本轮输入、缓存、未命中、调用次数�
   assert.match(tooltip, /最近一次命中 90\.0%/);
 });
 
+test("缓存字段缺失时显示数据不完整，不把缺失值当成 0%", () => {
+  const { api } = createHarness();
+  const snapshot = api.codexPlusUsageSnapshot({
+    threadId: "thread-missing-cache",
+    events: [{
+      t: "2026-12-31T04:00:00.000Z",
+      turn_id: "turn-1",
+      input_tokens: 100,
+      total_tokens: 120,
+      context_window: 10000,
+    }],
+    requests: [],
+    liveRequests: [],
+  });
+  assert.equal(snapshot.cache, null);
+  assert.equal(snapshot.cacheDetail.incomplete, true);
+  assert.match(api.codexPlusUsageText().cacheTooltip(snapshot.cacheDetail), /缓存数据不完整/);
+});
+
 test("速度弹框在生成中对比实时估算与真实值，空闲时显示最近范围和样本数", () => {
   const { api } = createHarness();
   const now = new Date(2026, 11, 31, 12, 0, 0).getTime();
@@ -206,6 +225,15 @@ test("速度弹框在生成中对比实时估算与真实值，空闲时显示�
   assert.match(idleTip, /近期平均生成 200 tok\/s/);
   assert.match(idleTip, /上次回复 200 tok\/s/);
   assert.match(idleTip, /近 1 次：最慢 200 tok\/s · 最快 200 tok\/s/);
+
+  const fallbackTip = api.codexPlusUsageText().speedTooltip({
+    source: "throughput",
+    value: "160",
+    live: null,
+    decode: null,
+  });
+  assert.match(fallbackTip, /本轮预估生成 160 tok\/s/);
+  assert.match(fallbackTip, /使用会话事件估算/);
 });
 
 test("首响应弹框紧凑展示当前请求、最近一次和样本范围", () => {

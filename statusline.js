@@ -130,7 +130,7 @@
             if (decode?.samples > 0) lines.push(`近 ${decode.samples} 次：最慢 ${rate(decode.minTps)} · 最快 ${rate(decode.maxTps)}`);
             return lines.join("\n");
           }
-          if (source === "throughput") return [`本轮平均生成 ${value} tok/s`, "暂无本地请求样本"].join("\n");
+          if (source === "throughput") return [`本轮预估生成 ${value} tok/s`, "暂无本地请求样本，使用会话事件估算"].join("\n");
           return "暂时没有速度数据";
         },
         ttft: (value) => `首响应 ${value}`,
@@ -152,6 +152,7 @@
         },
         cache: (value) => `缓存命中 ${value}`,
         cacheTooltip: (detail) => {
+          if (detail?.incomplete) return "本轮缓存数据不完整，部分调用未上报缓存字段";
           if (!detail?.calls || detail.percent == null) return "本轮暂时没有缓存数据";
           return [
             `本轮缓存命中 ${detail.percent.toFixed(1)}%`,
@@ -223,7 +224,7 @@
             if (decode?.samples > 0) lines.push(`Last ${decode.samples}: slowest ${rate(decode.minTps)} · fastest ${rate(decode.maxTps)}`);
             return lines.join("\n");
           }
-          if (source === "throughput") return [`Average generation this turn ${value} tok/s`, "No local request samples yet"].join("\n");
+          if (source === "throughput") return [`Estimated generation this turn ${value} tok/s`, "No local request samples; estimated from session events"].join("\n");
           return "No speed data yet";
         },
         ttft: (value) => `first response ${value}`,
@@ -245,6 +246,7 @@
         },
         cache: (value) => `cache hit ${value}`,
         cacheTooltip: (detail) => {
+          if (detail?.incomplete) return "Cache data for this turn is incomplete: some calls did not report cache fields";
           if (!detail?.calls || detail.percent == null) return "No cache data for this turn yet";
           return [
             `This turn cache hit ${detail.percent.toFixed(1)}%`,
@@ -1055,25 +1057,35 @@
     let calls = 0;
     let latestInput = 0;
     let latestCached = 0;
+    let latestKnown = false;
+    let incomplete = false;
     for (const event of segment) {
       const currentInput = Number(event.input_tokens) || 0;
-      const currentCached = Number(event.cached_input_tokens) || 0;
       if (currentInput > 0) {
-        const normalizedCached = Math.max(0, Math.min(currentCached, currentInput));
         input += currentInput;
-        cached += normalizedCached;
         calls += 1;
         latestInput = currentInput;
-        latestCached = normalizedCached;
+        const rawCached = event.cached_input_tokens;
+        const currentCached = rawCached == null ? Number.NaN : Number(rawCached);
+        latestKnown = Number.isFinite(currentCached) && currentCached >= 0;
+        if (latestKnown) {
+          const normalizedCached = Math.max(0, Math.min(currentCached, currentInput));
+          cached += normalizedCached;
+          latestCached = normalizedCached;
+        } else {
+          incomplete = true;
+          latestCached = 0;
+        }
       }
     }
     return {
-      percent: input > 0 ? codexPlusUsagePercent(cached, input) : null,
+      percent: input > 0 && !incomplete ? codexPlusUsagePercent(cached, input) : null,
       input,
       cached,
       uncached: Math.max(0, input - cached),
       calls,
-      latestPercent: latestInput > 0 ? codexPlusUsagePercent(latestCached, latestInput) : null,
+      incomplete,
+      latestPercent: latestInput > 0 && latestKnown ? codexPlusUsagePercent(latestCached, latestInput) : null,
       latestInput,
       latestCached,
     };
@@ -1243,6 +1255,8 @@
     const text = codexPlusUsageText();
     const speedDisplay = codexPlusUsageSpeedDisplay(snapshot);
     const speed = speedDisplay.value;
+    const speedApproximate = speedDisplay.source === "live" || speedDisplay.source === "throughput";
+    const speedText = speedApproximate ? `≈ ${speed} tok/s` : text.speed(speed);
     const speedTooltip = text.speedTooltip({
       source: speedDisplay.source,
       value: speed,
@@ -1316,9 +1330,9 @@
     if (fingerprint === codexPlusUsageState.lastFingerprint) return;
     codexPlusUsageState.lastFingerprint = fingerprint;
 
-    parts.speed.value.textContent = speedDisplay.source === "live" ? `≈ ${speed} tok/s` : text.speed(speed);
+    parts.speed.value.textContent = speedText;
     parts.speed.tooltip.textContent = speedTooltip;
-    parts.speed.item.setAttribute("aria-label", `${speedDisplay.source === "live" ? `≈ ${speed} tok/s` : text.speed(speed)}。${speedTooltip.replace(/\n/g, "，")}`);
+    parts.speed.item.setAttribute("aria-label", `${speedText}。${speedTooltip.replace(/\n/g, "，")}`);
     parts.ttft.value.textContent = text.ttft(firstToken);
     parts.ttft.tooltip.textContent = firstTokenTooltip;
     parts.ttft.item.setAttribute("aria-label", `${text.ttft(firstToken)}。${firstTokenTooltip.replace(/\n/g, "，")}`);
@@ -1343,7 +1357,7 @@
     node.dataset.stale = String(stale && speedDisplay.source !== "live");
     node.removeAttribute("title");
     node.setAttribute("aria-label", `${text.aria}${text.separator}${[
-      speedDisplay.source === "live" ? `≈ ${speed} tok/s` : text.speed(speed),
+      speedText,
       text.ttft(firstToken),
       text.cache(cache),
       dailyText,
