@@ -128,6 +128,39 @@ test("点击累计项在今日、本月与总计之间循环，再点恢复", ()
   assert.equal(api.codexPlusUsageState.dailyView, "today");
 });
 
+test("缓存命中弹框展示本轮输入、缓存、未命中、调用次数与最近一次命中", () => {
+  const { api } = createHarness();
+  const t = Date.UTC(2026, 11, 31, 4, 0, 0);
+  const snapshot = api.codexPlusUsageSnapshot({
+    threadId: "thread-cache",
+    events: [
+      { t: new Date(t).toISOString(), turn_id: "old", input_tokens: 500, cached_input_tokens: 0, total_tokens: 520, context_window: 10000 },
+      { t: new Date(t + 1000).toISOString(), turn_id: "turn-1", input_tokens: 100, cached_input_tokens: 40, total_tokens: 120, context_window: 10000 },
+      { t: new Date(t + 2000).toISOString(), turn_id: "turn-1", input_tokens: 900, cached_input_tokens: 810, total_tokens: 1000, context_window: 10000 },
+    ],
+    requests: [],
+    liveRequests: [],
+  });
+  assert.equal(snapshot.cache, 85);
+  assert.deepEqual(
+    {
+      input: snapshot.cacheDetail.input,
+      cached: snapshot.cacheDetail.cached,
+      uncached: snapshot.cacheDetail.uncached,
+      calls: snapshot.cacheDetail.calls,
+      latestPercent: snapshot.cacheDetail.latestPercent,
+    },
+    { input: 1000, cached: 850, uncached: 150, calls: 2, latestPercent: 90 },
+  );
+  const tooltip = api.codexPlusUsageText().cacheTooltip(snapshot.cacheDetail);
+  assert.match(tooltip, /本轮缓存命中 85\.0%/);
+  assert.match(tooltip, /输入 Token 1,000/);
+  assert.match(tooltip, /缓存读取 850/);
+  assert.match(tooltip, /未缓存输入 150/);
+  assert.match(tooltip, /模型调用 2 次/);
+  assert.match(tooltip, /最近一次命中 90\.0%/);
+});
+
 test("缺少 totalTokens 时回退为输入加输出", () => {
   const { api } = createHarness();
   const snapshot = api.codexPlusUsageDailySnapshot({

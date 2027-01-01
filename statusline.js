@@ -108,6 +108,19 @@
         speed: (value) => `${value} tok/s`,
         ttft: (value) => `首 token ${value}`,
         cache: (value) => `缓存命中 ${value}`,
+        cacheTooltip: (detail) => {
+          if (!detail?.calls || detail.percent == null) return "本轮暂时没有缓存数据";
+          return [
+            `本轮缓存命中 ${detail.percent.toFixed(1)}%`,
+            `输入 Token ${codexPlusUsageFormatNumber(detail.input)}`,
+            `缓存读取 ${codexPlusUsageFormatNumber(detail.cached)}`,
+            `未缓存输入 ${codexPlusUsageFormatNumber(detail.uncached)}`,
+            `模型调用 ${codexPlusUsageFormatNumber(detail.calls)} 次`,
+            `最近一次命中 ${detail.latestPercent == null ? "--" : `${detail.latestPercent.toFixed(1)}%`}`,
+            "",
+            "缓存读取越多，重复处理越少；部分供应商对缓存输入有优惠。",
+          ].join("\n");
+        },
         daily: (value) => `今日 Token ${value}`,
         month: (value) => `本月 Token ${value}`,
         total: (value) => `总 Token ${value}`,
@@ -140,6 +153,19 @@
         speed: (value) => `${value} tok/s`,
         ttft: (value) => `first token ${value}`,
         cache: (value) => `cache hit ${value}`,
+        cacheTooltip: (detail) => {
+          if (!detail?.calls || detail.percent == null) return "No cache data for this turn yet";
+          return [
+            `This turn cache hit ${detail.percent.toFixed(1)}%`,
+            `input tokens ${codexPlusUsageFormatNumber(detail.input)}`,
+            `cache read ${codexPlusUsageFormatNumber(detail.cached)}`,
+            `uncached input ${codexPlusUsageFormatNumber(detail.uncached)}`,
+            `model calls ${codexPlusUsageFormatNumber(detail.calls)}`,
+            `latest call hit ${detail.latestPercent == null ? "--" : `${detail.latestPercent.toFixed(1)}%`}`,
+            "",
+            "More cached input means less repeated processing; some providers discount cached input.",
+          ].join("\n");
+        },
         daily: (value) => `today ${value} tokens`,
         month: (value) => `month ${value} tokens`,
         total: (value) => `total ${value} tokens`,
@@ -271,14 +297,15 @@
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums;transition:opacity .2s}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-value{font-weight:500}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item svg{flex:0 0 auto;opacity:.8}
-      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"]{position:relative;cursor:pointer;border-radius:4px;outline:none}
-      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"]:hover,
-      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"]:focus-visible,
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"]{cursor:pointer}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]{position:relative;border-radius:4px;outline:none}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:hover,
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:focus-visible,
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"][aria-pressed="true"]{color:var(--color-token-text-primary,#f4f4f5)}
-      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"]:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 35%,transparent)}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 35%,transparent)}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-tooltip{position:absolute;left:50%;bottom:calc(100% + 9px);z-index:2147483000;width:max-content;max-width:min(420px,calc(100vw - 32px));padding:8px 10px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#202124;color:#f3f4f6;box-shadow:0 8px 24px rgba(0,0,0,.38);font-size:12px;font-weight:400;line-height:18px;white-space:pre-line;text-align:left;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity .12s ease,transform .12s ease,visibility .12s}
-      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"]:hover .codex-plus-usage-tooltip,
-      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"]:focus-visible .codex-plus-usage-tooltip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:hover .codex-plus-usage-tooltip,
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:focus-visible .codex-plus-usage-tooltip{opacity:1;visibility:visible;transform:translate(-50%,0)}
       .turn-action-controls>[data-codex-plus-turn-usage]{display:inline-flex;align-items:center;min-height:20px;margin-left:6px;color:var(--color-token-text-tertiary,rgba(180,180,190,.86));font-size:12px;line-height:17px;font-variant-numeric:tabular-nums;white-space:nowrap;user-select:none}
       /* 本轮结束超过阈值只淡化速度：缓存命中与上下文占用仍然是当前值，不该跟着变灰。 */
       #${codexPlusUsageStatusLineId}[data-stale="true"] .codex-plus-usage-item[data-usage="speed"]{opacity:.55}
@@ -372,8 +399,10 @@
     tooltip.id = `${codexPlusUsageStatusLineId}-daily-tooltip`;
     tooltip.setAttribute("role", "tooltip");
     parts.daily.item.tabIndex = 0;
+    parts.daily.item.dataset.tooltip = "true";
     parts.daily.item.setAttribute("role", "button");
     parts.daily.item.setAttribute("aria-controls", tooltip.id);
+    parts.daily.item.setAttribute("aria-describedby", tooltip.id);
     parts.daily.item.addEventListener("click", codexPlusUsageToggleDailyView);
     parts.daily.item.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
@@ -382,6 +411,15 @@
     });
     parts.daily.item.appendChild(tooltip);
     parts.daily.tooltip = tooltip;
+    const cacheTooltip = document.createElement("span");
+    cacheTooltip.className = "codex-plus-usage-tooltip";
+    cacheTooltip.id = `${codexPlusUsageStatusLineId}-cache-tooltip`;
+    cacheTooltip.setAttribute("role", "tooltip");
+    parts.cache.item.tabIndex = 0;
+    parts.cache.item.dataset.tooltip = "true";
+    parts.cache.item.setAttribute("aria-describedby", cacheTooltip.id);
+    parts.cache.item.appendChild(cacheTooltip);
+    parts.cache.tooltip = cacheTooltip;
     codexPlusUsageState.parts = parts;
     return parts;
   }
@@ -830,20 +868,40 @@
     };
   }
 
-  /** 同一轮的多次模型调用按输入 token 加权，不能直接平均各次百分比。 */
-  function codexPlusUsageTurnCache(events) {
+  /** 同一轮的多次模型调用按输入 token 加权，并保留弹框需要的 Token 明细。 */
+  function codexPlusUsageTurnCacheDetail(events) {
     const segment = codexPlusUsageLatestTurn(events);
     let input = 0;
     let cached = 0;
+    let calls = 0;
+    let latestInput = 0;
+    let latestCached = 0;
     for (const event of segment) {
       const currentInput = Number(event.input_tokens) || 0;
       const currentCached = Number(event.cached_input_tokens) || 0;
       if (currentInput > 0) {
+        const normalizedCached = Math.max(0, Math.min(currentCached, currentInput));
         input += currentInput;
-        cached += Math.max(0, Math.min(currentCached, currentInput));
+        cached += normalizedCached;
+        calls += 1;
+        latestInput = currentInput;
+        latestCached = normalizedCached;
       }
     }
-    return input > 0 ? codexPlusUsagePercent(cached, input) : null;
+    return {
+      percent: input > 0 ? codexPlusUsagePercent(cached, input) : null,
+      input,
+      cached,
+      uncached: Math.max(0, input - cached),
+      calls,
+      latestPercent: latestInput > 0 ? codexPlusUsagePercent(latestCached, latestInput) : null,
+      latestInput,
+      latestCached,
+    };
+  }
+
+  function codexPlusUsageTurnCache(events) {
+    return codexPlusUsageTurnCacheDetail(events).percent;
   }
 
   /** 单个区间超过这个时长就当作长停顿（等审批、挂起、断线重连），不计入吞吐。 */
@@ -934,6 +992,7 @@
     const latest = events.at(-1) || {};
     const observedAt = Date.parse(latest.t);
     const outputThroughput = codexPlusUsageRate(events);
+    const cacheDetail = codexPlusUsageTurnCacheDetail(events);
     return {
       liveSpeed: live?.value ?? null,
       speed: outputThroughput,
@@ -941,7 +1000,8 @@
       firstTokenMs,
       callTps,
       outputThroughput,
-      cache: codexPlusUsageTurnCache(events),
+      cache: cacheDetail.percent,
+      cacheDetail,
       context: codexPlusUsagePercent(Number(latest.total_tokens), Number(latest.context_window)),
       stale: Number.isFinite(observedAt) ? Date.now() - observedAt > codexPlusUsageStaleMs : false,
       modelContextWindow: Number(latest.context_window) || 0,
@@ -974,6 +1034,11 @@
       ? "--"
       : `${(Math.max(0, snapshot.firstTokenMs) / 1000).toFixed(1)}s`;
     const cache = snapshot?.cache == null ? "--" : `${snapshot.cache.toFixed(1)}%`;
+    const cacheDetail = snapshot?.cacheDetail || null;
+    const cacheTooltip = text.cacheTooltip(cacheDetail);
+    const cacheFingerprint = cacheDetail
+      ? [cacheDetail.percent, cacheDetail.input, cacheDetail.cached, cacheDetail.uncached, cacheDetail.calls, cacheDetail.latestPercent, cacheDetail.latestInput, cacheDetail.latestCached].join(":")
+      : "none";
     const todayKey = codexPlusUsageLocalDateKey();
     const daily = codexPlusUsageState.dailyUsage?.dayKey === todayKey ? codexPlusUsageState.dailyUsage : null;
     const dailyMode = ["today", "month", "total"].includes(codexPlusUsageState.dailyView)
@@ -996,13 +1061,15 @@
     const stale = snapshot?.stale === true;
     const contextWindow = snapshot?.modelContextWindow || 0;
     // 指纹一样就不写 DOM：每秒一次无意义赋值会让 Codex 的 MutationObserver 空转。
-    const fingerprint = [speed, speedDisplay.source, firstToken, cache, dailyMode, dailyFingerprint, context, stale, contextWindow].join("|");
+    const fingerprint = [speed, speedDisplay.source, firstToken, cache, cacheFingerprint, dailyMode, dailyFingerprint, context, stale, contextWindow].join("|");
     if (fingerprint === codexPlusUsageState.lastFingerprint) return;
     codexPlusUsageState.lastFingerprint = fingerprint;
 
     parts.speed.value.textContent = speedDisplay.source === "live" ? `≈ ${speed} tok/s` : text.speed(speed);
     parts.ttft.value.textContent = text.ttft(firstToken);
     parts.cache.value.textContent = text.cache(cache);
+    parts.cache.tooltip.textContent = cacheTooltip;
+    parts.cache.item.setAttribute("aria-label", `${text.cache(cache)}。${cacheTooltip.replace(/\n/g, "，")}`);
     parts.daily.value.textContent = dailyText;
     parts.daily.item.dataset.state = daily?.available ? "ready" : daily?.pending ? "pending" : "unavailable";
     parts.daily.item.dataset.mode = dailyMode;
