@@ -161,6 +161,43 @@ test("缓存命中弹框展示本轮输入、缓存、未命中、调用次数�
   assert.match(tooltip, /最近一次命中 90\.0%/);
 });
 
+test("首响应弹框区分当前等待状态、最近一次耗时拆分与样本范围", () => {
+  const { api } = createHarness();
+  const now = new Date(2026, 11, 31, 12, 0, 0).getTime();
+  const requests = [
+    { threadId: "thread-test", success: true, durationMs: 5000, firstTokenMs: 1000, usage: { outputTokens: 800 } },
+    { threadId: "thread-test", success: true, durationMs: 6000, firstTokenMs: 2000, usage: { outputTokens: 200 } },
+  ];
+  const waiting = api.codexPlusUsageSnapshot({
+    threadId: "thread-test",
+    events: [],
+    requests,
+    liveRequests: [{ threadId: "thread-test", phase: "waiting", startedAtMs: now - 2100 }],
+  });
+  assert.equal(waiting.firstTokenMs, 1200);
+  assert.equal(waiting.firstTokenDetail.samples, 2);
+  assert.equal(waiting.firstTokenDetail.minMs, 1000);
+  assert.equal(waiting.firstTokenDetail.maxMs, 2000);
+  assert.equal(waiting.activeRequest.elapsedMs, 2100);
+  const waitingTip = api.codexPlusUsageText().ttftTooltip(waiting.firstTokenDetail, waiting.activeRequest);
+  assert.match(waitingTip, /最近平均 1\.2s/);
+  assert.match(waitingTip, /已等待 2\.1s，尚未收到首响应/);
+  assert.match(waitingTip, /首响应 1\.0s/);
+  assert.match(waitingTip, /总耗时 5\.0s/);
+  assert.match(waitingTip, /首响应后生成 4\.0s/);
+  assert.match(waitingTip, /范围 1\.0s – 2\.0s/);
+  assert.match(waitingTip, /有效请求 2 次/);
+
+  const generating = api.codexPlusUsageSnapshot({
+    threadId: "thread-test",
+    events: [],
+    requests,
+    liveRequests: [{ threadId: "thread-test", phase: "generating", startedAtMs: now - 3500, firstTokenMs: 3200 }],
+  });
+  const generatingTip = api.codexPlusUsageText().ttftTooltip(generating.firstTokenDetail, generating.activeRequest);
+  assert.match(generatingTip, /本次首响应 3\.2s/);
+});
+
 test("缺少 totalTokens 时回退为输入加输出", () => {
   const { api } = createHarness();
   const snapshot = api.codexPlusUsageDailySnapshot({

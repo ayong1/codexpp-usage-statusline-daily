@@ -106,7 +106,29 @@
     return language.startsWith("zh")
       ? {
         speed: (value) => `${value} tok/s`,
-        ttft: (value) => `首 token ${value}`,
+        ttft: (value) => `首响应 ${value}`,
+        ttftTooltip: (detail, active) => {
+          const seconds = (value) => value == null ? "--" : `${(Math.max(0, Number(value)) / 1000).toFixed(1)}s`;
+          const lines = [];
+          if (detail?.averageMs != null) lines.push(`首响应延迟 · 最近平均 ${seconds(detail.averageMs)}`);
+          else lines.push("首响应延迟");
+          lines.push("", "当前请求");
+          if (!active) lines.push("当前空闲");
+          else if (active.firstTokenMs != null) lines.push(`本次首响应 ${seconds(active.firstTokenMs)}`);
+          else lines.push(`已等待 ${seconds(active.elapsedMs)}，尚未收到首响应`);
+          if (detail?.latest) {
+            lines.push("", "最近一次", `首响应 ${seconds(detail.latest.firstTokenMs)}`);
+            if (detail.latest.totalMs != null) lines.push(`总耗时 ${seconds(detail.latest.totalMs)}`);
+            if (detail.latest.generationMs != null) lines.push(`首响应后生成 ${seconds(detail.latest.generationMs)}`);
+          }
+          if (detail?.samples > 0) {
+            lines.push("", "最近样本", `范围 ${seconds(detail.minMs)} – ${seconds(detail.maxMs)}`, `有效请求 ${detail.samples} 次`);
+          } else {
+            lines.push("", "暂无已完成样本");
+          }
+          lines.push("", "最近最多 10 次成功请求按输出 Token 加权");
+          return lines.join("\n");
+        },
         cache: (value) => `缓存命中 ${value}`,
         cacheTooltip: (detail) => {
           if (!detail?.calls || detail.percent == null) return "本轮暂时没有缓存数据";
@@ -149,7 +171,29 @@
       }
       : {
         speed: (value) => `${value} tok/s`,
-        ttft: (value) => `first token ${value}`,
+        ttft: (value) => `first response ${value}`,
+        ttftTooltip: (detail, active) => {
+          const seconds = (value) => value == null ? "--" : `${(Math.max(0, Number(value)) / 1000).toFixed(1)}s`;
+          const lines = [];
+          if (detail?.averageMs != null) lines.push(`First-response latency · recent average ${seconds(detail.averageMs)}`);
+          else lines.push("First-response latency");
+          lines.push("", "Current request");
+          if (!active) lines.push("Idle");
+          else if (active.firstTokenMs != null) lines.push(`Current first response ${seconds(active.firstTokenMs)}`);
+          else lines.push(`Waiting ${seconds(active.elapsedMs)}; no first response yet`);
+          if (detail?.latest) {
+            lines.push("", "Latest completed request", `First response ${seconds(detail.latest.firstTokenMs)}`);
+            if (detail.latest.totalMs != null) lines.push(`Total ${seconds(detail.latest.totalMs)}`);
+            if (detail.latest.generationMs != null) lines.push(`Generation after first response ${seconds(detail.latest.generationMs)}`);
+          }
+          if (detail?.samples > 0) {
+            lines.push("", "Recent samples", `Range ${seconds(detail.minMs)} – ${seconds(detail.maxMs)}`, `${detail.samples} valid requests`);
+          } else {
+            lines.push("", "No completed samples yet");
+          }
+          lines.push("", "Up to 10 recent successful requests, weighted by output tokens");
+          return lines.join("\n");
+        },
         cache: (value) => `cache hit ${value}`,
         cacheTooltip: (detail) => {
           if (!detail?.calls || detail.percent == null) return "No cache data for this turn yet";
@@ -407,6 +451,15 @@
     });
     parts.daily.item.appendChild(tooltip);
     parts.daily.tooltip = tooltip;
+    const ttftTooltip = document.createElement("span");
+    ttftTooltip.className = "codex-plus-usage-tooltip";
+    ttftTooltip.id = `${codexPlusUsageStatusLineId}-ttft-tooltip`;
+    ttftTooltip.setAttribute("role", "tooltip");
+    parts.ttft.item.tabIndex = 0;
+    parts.ttft.item.dataset.tooltip = "true";
+    parts.ttft.item.setAttribute("aria-describedby", ttftTooltip.id);
+    parts.ttft.item.appendChild(ttftTooltip);
+    parts.ttft.tooltip = ttftTooltip;
     const cacheTooltip = document.createElement("span");
     cacheTooltip.className = "codex-plus-usage-tooltip";
     cacheTooltip.id = `${codexPlusUsageStatusLineId}-cache-tooltip`;
@@ -771,14 +824,17 @@
   }
 
   /**
-   * 首 token 延迟：与解码速度共用最近 10 次成功请求，按输出 token 加权。
-   * 短请求不应和长回答等权，否则一个很小的请求会把真实等待感冲淡。
+   * 首响应延迟明细：与解码速度共用最近 10 次成功请求，按输出 Token 加权。
+   * 同时保留最小值、最大值与最近一次请求的总耗时拆分，供悬停说明使用。
    */
-  function codexPlusUsageFirstTokenMs(requests, threadId) {
-    if (!Array.isArray(requests)) return null;
+  function codexPlusUsageFirstTokenDetail(requests, threadId) {
+    if (!Array.isArray(requests)) return { averageMs: null, samples: 0, minMs: null, maxMs: null, latest: null };
     let weightedMs = 0;
     let tokens = 0;
     let samples = 0;
+    let minMs = null;
+    let maxMs = null;
+    let latest = null;
     for (const request of requests) {
       if (samples >= codexPlusUsageFirstTokenSampleLimit) break;
       const requestThreadId = String(request?.threadId || "");
@@ -792,8 +848,29 @@
       weightedMs += firstTokenMs * outputTokens;
       tokens += outputTokens;
       samples += 1;
+      minMs = minMs == null ? firstTokenMs : Math.min(minMs, firstTokenMs);
+      maxMs = maxMs == null ? firstTokenMs : Math.max(maxMs, firstTokenMs);
+      if (!latest) {
+        const totalMs = Number(request?.durationMs);
+        latest = {
+          firstTokenMs,
+          totalMs: Number.isFinite(totalMs) && totalMs >= 0 ? totalMs : null,
+          generationMs: Number.isFinite(totalMs) && totalMs >= firstTokenMs ? totalMs - firstTokenMs : null,
+          outputTokens,
+        };
+      }
     }
-    return tokens > 0 ? weightedMs / tokens : null;
+    return {
+      averageMs: tokens > 0 ? weightedMs / tokens : null,
+      samples,
+      minMs,
+      maxMs,
+      latest,
+    };
+  }
+
+  function codexPlusUsageFirstTokenMs(requests, threadId) {
+    return codexPlusUsageFirstTokenDetail(requests, threadId).averageMs;
   }
 
   /** 同一轮取最新的观测值，时间相同或都缺失时，优先保留尾读结果。 */
@@ -976,15 +1053,35 @@
     return null;
   }
 
+  /** 当前会话最新一条进行中请求；用于首响应弹框区分“仍在等待”和“已经收到首段”。 */
+  function codexPlusUsageActiveRequest(requests, threadId, now = Date.now()) {
+    if (!Array.isArray(requests)) return null;
+    const active = requests
+      .filter((request) => (!threadId || String(request?.threadId || "") === threadId)
+        && Number.isFinite(Number(request?.startedAtMs)))
+      .sort((left, right) => Number(right.startedAtMs) - Number(left.startedAtMs))[0];
+    if (!active) return null;
+    const startedAtMs = Number(active.startedAtMs);
+    const firstToken = active.firstTokenMs == null ? Number.NaN : Number(active.firstTokenMs);
+    return {
+      phase: String(active.phase || ""),
+      startedAtMs,
+      elapsedMs: Math.max(0, now - startedAtMs),
+      firstTokenMs: Number.isFinite(firstToken) && firstToken >= 0 ? firstToken : null,
+    };
+  }
+
   function codexPlusUsageSnapshot(source) {
     const bundle = Array.isArray(source) ? { events: source } : source && typeof source === "object" ? source : {};
     const events = Array.isArray(bundle.events) ? bundle.events : [];
     const threadId = String(bundle.threadId || events.at(-1)?.thread_id || "");
     const live = codexPlusUsageLiveSpeed(bundle.liveRequests, threadId);
     const decodeSpeed = codexPlusUsageDecodeRate(bundle.requests, threadId);
-    const firstTokenMs = codexPlusUsageFirstTokenMs(bundle.requests, threadId);
+    const firstTokenDetail = codexPlusUsageFirstTokenDetail(bundle.requests, threadId);
+    const firstTokenMs = firstTokenDetail.averageMs;
     const callTps = codexPlusUsageCallRate(bundle.requests, threadId);
-    if (!events.length && !live && decodeSpeed == null) return null;
+    const activeRequest = codexPlusUsageActiveRequest(bundle.liveRequests, threadId);
+    if (!events.length && !live && decodeSpeed == null && !activeRequest) return null;
     const latest = events.at(-1) || {};
     const observedAt = Date.parse(latest.t);
     const outputThroughput = codexPlusUsageRate(events);
@@ -994,6 +1091,8 @@
       speed: outputThroughput,
       decodeSpeed,
       firstTokenMs,
+      firstTokenDetail,
+      activeRequest,
       callTps,
       outputThroughput,
       cache: cacheDetail.percent,
@@ -1029,6 +1128,21 @@
     const firstToken = snapshot?.firstTokenMs == null
       ? "--"
       : `${(Math.max(0, snapshot.firstTokenMs) / 1000).toFixed(1)}s`;
+    const firstTokenDetail = snapshot?.firstTokenDetail || null;
+    const activeRequest = snapshot?.activeRequest || null;
+    const firstTokenTooltip = text.ttftTooltip(firstTokenDetail, activeRequest);
+    const firstTokenFingerprint = [
+      firstTokenDetail?.averageMs,
+      firstTokenDetail?.samples,
+      firstTokenDetail?.minMs,
+      firstTokenDetail?.maxMs,
+      firstTokenDetail?.latest?.firstTokenMs,
+      firstTokenDetail?.latest?.totalMs,
+      firstTokenDetail?.latest?.generationMs,
+      activeRequest?.phase,
+      activeRequest?.elapsedMs,
+      activeRequest?.firstTokenMs,
+    ].join(":");
     const cache = snapshot?.cache == null ? "--" : `${snapshot.cache.toFixed(1)}%`;
     const cacheDetail = snapshot?.cacheDetail || null;
     const cacheTooltip = text.cacheTooltip(cacheDetail);
@@ -1057,12 +1171,14 @@
     const stale = snapshot?.stale === true;
     const contextWindow = snapshot?.modelContextWindow || 0;
     // 指纹一样就不写 DOM：每秒一次无意义赋值会让 Codex 的 MutationObserver 空转。
-    const fingerprint = [speed, speedDisplay.source, firstToken, cache, cacheFingerprint, dailyMode, dailyFingerprint, context, stale, contextWindow].join("|");
+    const fingerprint = [speed, speedDisplay.source, firstToken, firstTokenFingerprint, cache, cacheFingerprint, dailyMode, dailyFingerprint, context, stale, contextWindow].join("|");
     if (fingerprint === codexPlusUsageState.lastFingerprint) return;
     codexPlusUsageState.lastFingerprint = fingerprint;
 
     parts.speed.value.textContent = speedDisplay.source === "live" ? `≈ ${speed} tok/s` : text.speed(speed);
     parts.ttft.value.textContent = text.ttft(firstToken);
+    parts.ttft.tooltip.textContent = firstTokenTooltip;
+    parts.ttft.item.setAttribute("aria-label", `${text.ttft(firstToken)}。${firstTokenTooltip.replace(/\n/g, "，")}`);
     parts.cache.value.textContent = text.cache(cache);
     parts.cache.tooltip.textContent = cacheTooltip;
     parts.cache.item.setAttribute("aria-label", `${text.cache(cache)}。${cacheTooltip.replace(/\n/g, "，")}`);
