@@ -269,11 +269,12 @@ test("上下文弹框只显示占用率、已用窗口和剩余 Token 三行", (
   ]);
 });
 
-test("上下文颜色阈值在 80% 变黄、90% 变红", () => {
+test("上下文颜色低于 70% 为绿、70% 变黄、90% 变红", () => {
   const { api } = createHarness();
-  assert.equal(api.codexPlusUsageContextLevel(null), "normal");
-  assert.equal(api.codexPlusUsageContextLevel(79.9), "normal");
-  assert.equal(api.codexPlusUsageContextLevel(80), "warning");
+  assert.equal(api.codexPlusUsageContextLevel(null), "unknown");
+  assert.equal(api.codexPlusUsageContextLevel(69.9), "safe");
+  assert.equal(api.codexPlusUsageContextLevel(70), "warning");
+  assert.equal(api.codexPlusUsageContextLevel(79.9), "warning");
   assert.equal(api.codexPlusUsageContextLevel(89.9), "warning");
   assert.equal(api.codexPlusUsageContextLevel(90), "danger");
   assert.equal(api.codexPlusUsageContextLevel(100), "danger");

@@ -52,7 +52,7 @@
   /** 单路模型流不可能达到这个量级；超过时按整块回放等异常遥测丢弃。 */
   const codexPlusUsageMaxPlausibleTps = 5000;
   /** 上下文占用的纯视觉提醒阈值；不代表模型自身限制。 */
-  const codexPlusUsageContextWarningPercent = 80;
+  const codexPlusUsageContextWarningPercent = 70;
   const codexPlusUsageContextDangerPercent = 90;
   /** 完整 turn 用量只在进入会话和完成后刷新；短时间内虚拟滚动重挂载不必整读 rollout。 */
   const codexPlusUsageTurnUsageCacheMs = 300000;
@@ -401,8 +401,10 @@
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:hover,
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:focus-visible,
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="daily"][aria-pressed="true"]{color:var(--color-token-text-primary,#f4f4f5)}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="safe"]{color:#58c995}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="warning"]{color:#e2ad45}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="danger"]{color:#ed6b6b}
+      #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="safe"] svg,
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="warning"] svg,
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-usage="context"][data-level="danger"] svg{opacity:1}
       #${codexPlusUsageStatusLineId} .codex-plus-usage-item[data-tooltip="true"]:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 35%,transparent)}
@@ -831,10 +833,10 @@
   }
 
   function codexPlusUsageContextLevel(percent) {
-    if (!Number.isFinite(Number(percent)) || percent == null) return "normal";
+    if (!Number.isFinite(Number(percent)) || percent == null) return "unknown";
     if (Number(percent) >= codexPlusUsageContextDangerPercent) return "danger";
     if (Number(percent) >= codexPlusUsageContextWarningPercent) return "warning";
-    return "normal";
+    return "safe";
   }
 
   function codexPlusUsageTimingSampleIsPlausible(outputTokens, elapsedMs) {
@@ -1332,7 +1334,7 @@
     parts.context.value.textContent = text.context(context);
     parts.context.tooltip.textContent = contextTooltip;
     parts.context.item.dataset.level = contextLevel;
-    const contextState = contextLevel === "danger" ? "接近上限，" : contextLevel === "warning" ? "偏高，" : "";
+    const contextState = contextLevel === "danger" ? "接近上限，" : contextLevel === "warning" ? "偏高，" : contextLevel === "safe" ? "正常，" : "";
     parts.context.item.setAttribute("aria-label", `${contextState}${context}。${contextTooltip.replace(/\n/g, "，")}`);
     if (parts.ring) {
       const filled = snapshot?.context == null ? 0 : (snapshot.context / 100) * codexPlusUsageRingCircumference;
