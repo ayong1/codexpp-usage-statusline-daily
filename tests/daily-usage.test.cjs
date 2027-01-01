@@ -161,6 +161,52 @@ test("缓存命中弹框展示本轮输入、缓存、未命中、调用次数�
   assert.match(tooltip, /最近一次命中 90\.0%/);
 });
 
+test("速度弹框在生成中对比实时估算与真实值，空闲时显示最近范围和样本数", () => {
+  const { api } = createHarness();
+  const now = new Date(2026, 11, 31, 12, 0, 0).getTime();
+  const requests = [{
+    threadId: "thread-test",
+    success: true,
+    durationMs: 5000,
+    firstTokenMs: 1000,
+    usage: { outputTokens: 800 },
+  }];
+  const liveRequests = [{
+    threadId: "thread-test",
+    phase: "generating",
+    startedAtMs: now - 5000,
+    firstTokenMs: 2000,
+    estimatedOutputTokens: 900,
+  }];
+  const liveSnapshot = api.codexPlusUsageSnapshot({ threadId: "thread-test", events: [], requests, liveRequests });
+  const liveDisplay = api.codexPlusUsageSpeedDisplay(liveSnapshot);
+  assert.equal(liveDisplay.source, "live");
+  assert.equal(liveDisplay.value, "300");
+  const liveTip = api.codexPlusUsageText().speedTooltip({
+    source: liveDisplay.source,
+    value: liveDisplay.value,
+    live: liveSnapshot.liveSpeedDetail,
+    decode: liveSnapshot.decodeDetail,
+  });
+  assert.match(liveTip, /当前实时估算 ≈ 300 tok\/s/);
+  assert.match(liveTip, /已估算输出 900 tokens · 首响应后 3\.0s/);
+  assert.match(liveTip, /近期真实均值 200 tok\/s/);
+  assert.match(liveTip, /最近一次真实值 200 tok\/s/);
+
+  const idleSnapshot = api.codexPlusUsageSnapshot({ threadId: "thread-test", events: [], requests, liveRequests: [] });
+  const idleDisplay = api.codexPlusUsageSpeedDisplay(idleSnapshot);
+  assert.equal(idleDisplay.source, "decode");
+  const idleTip = api.codexPlusUsageText().speedTooltip({
+    source: idleDisplay.source,
+    value: idleDisplay.value,
+    live: idleSnapshot.liveSpeedDetail,
+    decode: idleSnapshot.decodeDetail,
+  });
+  assert.match(idleTip, /近期解码速度 200 tok\/s/);
+  assert.match(idleTip, /最近一次 200 tok\/s/);
+  assert.match(idleTip, /最近范围 200 tok\/s – 200 tok\/s · 1 次有效请求/);
+});
+
 test("首响应弹框紧凑展示当前请求、最近一次和样本范围", () => {
   const { api } = createHarness();
   const now = new Date(2026, 11, 31, 12, 0, 0).getTime();

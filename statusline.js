@@ -106,6 +106,30 @@
     return language.startsWith("zh")
       ? {
         speed: (value) => `${value} tok/s`,
+        speedTooltip: ({ source, value, live, decode }) => {
+          const rate = (number) => number == null ? "--" : `${Math.round(number)} tok/s`;
+          if (source === "live") {
+            const lines = [`当前实时估算 ≈ ${value} tok/s`];
+            if (live?.estimatedOutputTokens != null && live?.decodeElapsedMs != null) {
+              lines.push(`已估算输出 ${codexPlusUsageFormatNumber(live.estimatedOutputTokens)} tokens · 首响应后 ${(live.decodeElapsedMs / 1000).toFixed(1)}s`);
+            }
+            if (decode?.averageTps != null) {
+              lines.push(`近期真实均值 ${rate(decode.averageTps)}`);
+              if (decode.latestTps != null) lines.push(`最近一次真实值 ${rate(decode.latestTps)}`);
+            } else {
+              lines.push("暂无已完成真实样本");
+            }
+            return lines.join("\n");
+          }
+          if (source === "decode") {
+            const lines = [`近期解码速度 ${value} tok/s`];
+            if (decode?.latestTps != null) lines.push(`最近一次 ${rate(decode.latestTps)}`);
+            if (decode?.samples > 0) lines.push(`最近范围 ${rate(decode.minTps)} – ${rate(decode.maxTps)} · ${decode.samples} 次有效请求`);
+            return lines.join("\n");
+          }
+          if (source === "throughput") return [`本轮近似吞吐 ${value} tok/s`, "暂无本地请求样本"].join("\n");
+          return "暂时没有速度数据";
+        },
         ttft: (value) => `首响应 ${value}`,
         ttftTooltip: (detail, active) => {
           const seconds = (value) => value == null ? "--" : `${(Math.max(0, Number(value)) / 1000).toFixed(1)}s`;
@@ -175,6 +199,30 @@
       }
       : {
         speed: (value) => `${value} tok/s`,
+        speedTooltip: ({ source, value, live, decode }) => {
+          const rate = (number) => number == null ? "--" : `${Math.round(number)} tok/s`;
+          if (source === "live") {
+            const lines = [`Current live estimate ≈ ${value} tok/s`];
+            if (live?.estimatedOutputTokens != null && live?.decodeElapsedMs != null) {
+              lines.push(`Estimated output ${codexPlusUsageFormatNumber(live.estimatedOutputTokens)} tokens · ${(live.decodeElapsedMs / 1000).toFixed(1)}s after first response`);
+            }
+            if (decode?.averageTps != null) {
+              lines.push(`Recent real average ${rate(decode.averageTps)}`);
+              if (decode.latestTps != null) lines.push(`Latest real value ${rate(decode.latestTps)}`);
+            } else {
+              lines.push("No completed real sample yet");
+            }
+            return lines.join("\n");
+          }
+          if (source === "decode") {
+            const lines = [`Recent decode speed ${value} tok/s`];
+            if (decode?.latestTps != null) lines.push(`Latest ${rate(decode.latestTps)}`);
+            if (decode?.samples > 0) lines.push(`Recent range ${rate(decode.minTps)} – ${rate(decode.maxTps)} · ${decode.samples} valid requests`);
+            return lines.join("\n");
+          }
+          if (source === "throughput") return [`Approximate turn throughput ${value} tok/s`, "No local request samples yet"].join("\n");
+          return "No speed data yet";
+        },
         ttft: (value) => `first response ${value}`,
         ttftTooltip: (detail, active) => {
           const seconds = (value) => value == null ? "--" : `${(Math.max(0, Number(value)) / 1000).toFixed(1)}s`;
@@ -459,6 +507,15 @@
     });
     parts.daily.item.appendChild(tooltip);
     parts.daily.tooltip = tooltip;
+    const speedTooltip = document.createElement("span");
+    speedTooltip.className = "codex-plus-usage-tooltip";
+    speedTooltip.id = `${codexPlusUsageStatusLineId}-speed-tooltip`;
+    speedTooltip.setAttribute("role", "tooltip");
+    parts.speed.item.tabIndex = 0;
+    parts.speed.item.dataset.tooltip = "true";
+    parts.speed.item.setAttribute("aria-describedby", speedTooltip.id);
+    parts.speed.item.appendChild(speedTooltip);
+    parts.speed.tooltip = speedTooltip;
     const ttftTooltip = document.createElement("span");
     ttftTooltip.className = "codex-plus-usage-tooltip";
     ttftTooltip.id = `${codexPlusUsageStatusLineId}-ttft-tooltip`;
@@ -787,15 +844,17 @@
   }
 
   /**
-   * 解码速度：请求日志里 `duration_ms - first_token_ms` 是首 token 后的生成时间。
-   * 对最近最多 10 次成功请求做 token 加权，避免很短的请求把平均值放大。缺少首 token
-   * 时间、输出为空或线程不匹配的记录不进入样本；没有合格样本时返回 null。
+   * 解码速度明细：请求日志里 `duration_ms - first_token_ms` 是首 token 后的生成时间。
+   * 对最近最多 10 次成功请求做 token 加权，同时保留最近一次和单次速度范围。
    */
-  function codexPlusUsageDecodeRate(requests, threadId) {
-    if (!Array.isArray(requests)) return null;
+  function codexPlusUsageDecodeRateDetail(requests, threadId) {
+    if (!Array.isArray(requests)) return { averageTps: null, samples: 0, minTps: null, maxTps: null, latestTps: null };
     let tokens = 0;
     let seconds = 0;
     let samples = 0;
+    let minTps = null;
+    let maxTps = null;
+    let latestTps = null;
     for (const request of requests) {
       if (samples >= codexPlusUsageDecodeSampleLimit) break;
       const requestThreadId = String(request?.threadId || "");
@@ -809,11 +868,25 @@
       const decodeWindowMs = durationMs - firstTokenMs;
       if (!Number.isFinite(firstTokenMs) || firstTokenMs < 0
         || !codexPlusUsageTimingSampleIsPlausible(outputTokens, decodeWindowMs)) continue;
+      const sampleTps = outputTokens / (decodeWindowMs / 1000);
       tokens += outputTokens;
       seconds += decodeWindowMs / 1000;
       samples += 1;
+      minTps = minTps == null ? sampleTps : Math.min(minTps, sampleTps);
+      maxTps = maxTps == null ? sampleTps : Math.max(maxTps, sampleTps);
+      if (latestTps == null) latestTps = sampleTps;
     }
-    return seconds > 0 ? tokens / seconds : null;
+    return {
+      averageTps: seconds > 0 ? tokens / seconds : null,
+      samples,
+      minTps,
+      maxTps,
+      latestTps,
+    };
+  }
+
+  function codexPlusUsageDecodeRate(requests, threadId) {
+    return codexPlusUsageDecodeRateDetail(requests, threadId).averageTps;
   }
 
   /**
@@ -1093,7 +1166,8 @@
     const events = Array.isArray(bundle.events) ? bundle.events : [];
     const threadId = String(bundle.threadId || events.at(-1)?.thread_id || "");
     const live = codexPlusUsageLiveSpeed(bundle.liveRequests, threadId);
-    const decodeSpeed = codexPlusUsageDecodeRate(bundle.requests, threadId);
+    const decodeDetail = codexPlusUsageDecodeRateDetail(bundle.requests, threadId);
+    const decodeSpeed = decodeDetail.averageTps;
     const firstTokenDetail = codexPlusUsageFirstTokenDetail(bundle.requests, threadId);
     const firstTokenMs = firstTokenDetail.averageMs;
     const callTps = codexPlusUsageCallRate(bundle.requests, threadId);
@@ -1113,8 +1187,10 @@
     };
     return {
       liveSpeed: live?.value ?? null,
+      liveSpeedDetail: live,
       speed: outputThroughput,
       decodeSpeed,
+      decodeDetail,
       firstTokenMs,
       firstTokenDetail,
       activeRequest,
@@ -1151,6 +1227,23 @@
     const text = codexPlusUsageText();
     const speedDisplay = codexPlusUsageSpeedDisplay(snapshot);
     const speed = speedDisplay.value;
+    const speedTooltip = text.speedTooltip({
+      source: speedDisplay.source,
+      value: speed,
+      live: snapshot?.liveSpeedDetail || null,
+      decode: snapshot?.decodeDetail || null,
+    });
+    const speedFingerprint = [
+      speedDisplay.source,
+      speed,
+      snapshot?.liveSpeedDetail?.estimatedOutputTokens,
+      snapshot?.liveSpeedDetail?.decodeElapsedMs,
+      snapshot?.decodeDetail?.averageTps,
+      snapshot?.decodeDetail?.latestTps,
+      snapshot?.decodeDetail?.minTps,
+      snapshot?.decodeDetail?.maxTps,
+      snapshot?.decodeDetail?.samples,
+    ].join(":");
     const firstToken = snapshot?.firstTokenMs == null
       ? "--"
       : `${(Math.max(0, snapshot.firstTokenMs) / 1000).toFixed(1)}s`;
@@ -1202,11 +1295,13 @@
     const stale = snapshot?.stale === true;
     const contextWindow = contextDetail?.window || 0;
     // 指纹一样就不写 DOM：每秒一次无意义赋值会让 Codex 的 MutationObserver 空转。
-    const fingerprint = [speed, speedDisplay.source, firstToken, firstTokenFingerprint, cache, cacheFingerprint, dailyMode, dailyFingerprint, context, contextFingerprint, stale, contextWindow].join("|");
+    const fingerprint = [speedFingerprint, firstToken, firstTokenFingerprint, cache, cacheFingerprint, dailyMode, dailyFingerprint, context, contextFingerprint, stale, contextWindow].join("|");
     if (fingerprint === codexPlusUsageState.lastFingerprint) return;
     codexPlusUsageState.lastFingerprint = fingerprint;
 
     parts.speed.value.textContent = speedDisplay.source === "live" ? `≈ ${speed} tok/s` : text.speed(speed);
+    parts.speed.tooltip.textContent = speedTooltip;
+    parts.speed.item.setAttribute("aria-label", `${speedDisplay.source === "live" ? `≈ ${speed} tok/s` : text.speed(speed)}。${speedTooltip.replace(/\n/g, "，")}`);
     parts.ttft.value.textContent = text.ttft(firstToken);
     parts.ttft.tooltip.textContent = firstTokenTooltip;
     parts.ttft.item.setAttribute("aria-label", `${text.ttft(firstToken)}。${firstTokenTooltip.replace(/\n/g, "，")}`);
