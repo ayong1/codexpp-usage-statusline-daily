@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1280, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+      color: #f3f5f4;
+      background:
+        radial-gradient(circle at 91% 8%, rgba(57, 191, 143, .18), transparent 32%),
+        radial-gradient(circle at 8% 100%, rgba(62, 139, 112, .16), transparent 30%),
+        linear-gradient(145deg, #0a100f, #111917 55%, #0b1110);
+    }
+    .shot { width: 1280px; height: 640px; padding: 42px 54px; display: none; flex-direction: column; position: relative; }
+    .shot.active { display: flex; }
+    .grid {
+      position: absolute; inset: 0; pointer-events: none; opacity: .14;
+      background-image: linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+      background-size: 40px 40px; mask-image: linear-gradient(to bottom, black, transparent 90%);
+    }
+    .eyebrow { color: #72ddb8; font-size: 13px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+    h2 { margin: 6px 0 5px; font-size: 28px; line-height: 1.2; font-weight: 720; }
+    .lead { color: #94a29e; font-size: 14px; }
+    .panel {
+      position: relative; margin-top: 27px; border-radius: 22px; padding: 20px 22px 18px;
+      background: rgba(21, 24, 25, .94); border: 1px solid rgba(255,255,255,.095);
+      box-shadow: 0 24px 70px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.04);
+    }
+    .live-panel { height: 446px; display: flex; flex-direction: column; }
+    .head { display: flex; align-items: center; height: 30px; color: #9eaaa6; font-size: 13px; }
+    .green-dot { width: 9px; height: 9px; border-radius: 50%; margin-right: 9px; background: #4bd79b; box-shadow: 0 0 14px rgba(75,215,155,.8); }
+    .generating { margin-left: auto; padding: 5px 10px; border-radius: 999px; color: #86e4c3; background: rgba(69,202,153,.1); border: 1px solid rgba(86,222,172,.16); font-size: 12px; }
+    .chat { flex: 1; padding: 15px 10px 0; display: flex; flex-direction: column; }
+    .prompt { align-self: flex-end; padding: 11px 15px; border-radius: 14px 14px 4px 14px; background: #28302f; color: #dae2df; font-size: 14px; }
+    .reply { width: 670px; margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .reply-label { color: #7bdfbd; font-size: 12px; font-weight: 700; letter-spacing: .3px; }
+    .bar { height: 9px; border-radius: 8px; background: linear-gradient(90deg, rgba(222,230,227,.29), rgba(222,230,227,.13)); }
+    .bar:nth-of-type(2) { width: 91%; } .bar:nth-of-type(3) { width: 77%; } .bar:nth-of-type(4) { width: 58%; animation: none; }
+    .caret { display: inline-block; width: 2px; height: 15px; background: #79e7c0; margin-left: 2px; vertical-align: -2px; }
+    .composer { height: 66px; border-radius: 17px; border: 1px solid rgba(255,255,255,.11); background: #252829; display: flex; align-items: center; padding: 0 16px 0 19px; color: #9aa3a1; font-size: 15px; }
+    .tools { margin-left: auto; display: flex; gap: 9px; align-items: center; }
+    .tool { width: 31px; height: 31px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.055); color: #b9c3c0; }
+    .send { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #19211f; background: #eef3f1; font-weight: 800; }
+    .statusbar {
+      height: 51px; margin: 4px 7px -9px; border-radius: 0 0 14px 14px; border-top: 1px solid rgba(255,255,255,.075);
+      background: #121414; display: flex; align-items: center; justify-content: center; gap: 25px; color: #b9c1bf; font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .metric { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .metric svg { width: 18px; height: 18px; stroke: #abb4b1; fill: none; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+    .metric strong { color: #f3f6f5; font-weight: 670; }
+    .metric.live { color: #eef7f4; padding: 7px 11px; margin: -7px -4px; border-radius: 9px; background: rgba(70, 213, 162, .11); border: 1px solid rgba(86, 224, 174, .19); }
+    .metric.live strong { color: #8ff0cc; }
+    .metric.live svg { stroke: #8ff0cc; }
+    .callouts { display: grid; grid-template-columns: 1.12fr 1fr 1fr; gap: 14px; margin-top: 16px; }
+    .callout { border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.032); border-radius: 14px; padding: 13px 15px; display: flex; gap: 11px; align-items: center; }
+    .num { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 9px; display: grid; place-items: center; background: rgba(70,212,162,.11); color: #7de3c0; font-size: 12px; font-weight: 750; }
+    .callout b { display: block; margin-bottom: 2px; font-size: 13px; color: #e7efec; }
+    .callout span { color: #889892; font-size: 11px; line-height: 1.45; }
+    .totals-panel { height: 443px; display: grid; grid-template-columns: 1.04fr .96fr; gap: 18px; align-items: stretch; }
+    .cycle { display: grid; grid-template-columns: 1fr 28px 1fr 28px 1fr; align-items: center; gap: 4px; }
+    .state { height: 157px; border-radius: 17px; background: #1d2121; border: 1px solid rgba(255,255,255,.09); display: flex; flex-direction: column; justify-content: center; padding: 0 21px; position: relative; overflow: hidden; }
+    .state:after { content: ""; position: absolute; width: 105px; height: 105px; border-radius: 50%; right: -42px; top: -45px; background: radial-gradient(circle, rgba(83,220,174,.15), transparent 68%); }
+    .state small { color: #8e9b97; font-size: 12px; margin-bottom: 10px; }
+    .state strong { color: #f2f7f5; font-size: 30px; line-height: 1; font-weight: 720; letter-spacing: -.4px; }
+    .state em { font-style: normal; color: #75d9b7; font-size: 11px; margin-top: 11px; }
+    .state.active { border-color: rgba(99, 232, 183, .35); background: linear-gradient(145deg, #1e2925, #1c2221); box-shadow: 0 12px 28px rgba(16, 83, 61, .18); }
+    .arrow { color: #6f817b; font-size: 20px; text-align: center; }
+    .cycle-note { margin-top: 17px; display: flex; gap: 11px; align-items: center; color: #94a39e; font-size: 12px; }
+    .click { display: inline-flex; align-items: center; gap: 7px; color: #8be8c7; padding: 6px 10px; border-radius: 9px; background: rgba(70,210,160,.09); border: 1px solid rgba(85,223,174,.16); }
+    .tooltip-card { border-radius: 17px; background: #202423; border: 1px solid rgba(255,255,255,.15); box-shadow: 0 18px 46px rgba(0,0,0,.34); padding: 19px 20px; display: flex; flex-direction: column; justify-content: center; position: relative; }
+    .tooltip-card:before { content: ""; position: absolute; left: -7px; top: 79px; width: 13px; height: 13px; transform: rotate(45deg); background: #202423; border-left: 1px solid rgba(255,255,255,.15); border-bottom: 1px solid rgba(255,255,255,.15); }
+    .tip-title { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 11px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .tip-title span { color: #98a6a1; font-size: 12px; }
+    .tip-title b { color: #9bf0d1; font-size: 27px; font-weight: 730; }
+    .tip-row { display: flex; justify-content: space-between; color: #aebbb7; font-size: 13px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+    .tip-row b { color: #f0f5f3; font-weight: 600; }
+    .tip-hint { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.085); color: #788a84; font-size: 11px; }
+    .source-note { margin-top: 14px; display: flex; justify-content: space-between; color: #6f807a; font-size: 11px; }
+    .source-note b { color: #829891; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <section class="shot" id="realtime">
+    <div class="grid"></div>
+    <div class="eyebrow">01 · Realtime decode</div>
+    <h2>生成中实时反馈，完成后自动校准</h2>
+    <div class="lead">正在输出时显示流式粗估；请求完成后切回最近成功请求的真实解码速度。</div>
+    <div class="panel live-panel">
+      <div class="head"><span class="green-dot"></span><span>Codex 对话</span><span class="generating">● 正在生成</span></div>
+      <div class="chat">
+        <div class="prompt">把状态栏里的速度和 Token 信息做得更直观一些。</div>
+        <div class="reply">
+          <div class="reply-label">CODEX++ · 正在分析流式输出<span class="caret"></span></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        </div>
+      </div>
+      <div class="composer"><span>描述你要完成的任务…</span><div class="tools"><span class="tool">＋</span><span class="tool">⌘</span><span class="send">↑</span></div></div>
+      <div class="statusbar">
+        <span class="metric live"><svg viewBox="0 0 20 20"><path d="M3 15a7.5 7.5 0 0 1 14 0"/><path d="M10 15l3.4-5"/></svg><strong>≈ 191 tok/s</strong></span>
+        <span class="metric"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 5.8V10l2.8 2"/></svg>首 token <strong>2.7s</strong></span>
+        <span class="metric"><svg viewBox="0 0 20 20"><ellipse cx="10" cy="5.2" rx="6" ry="2.5"/><path d="M4 5.2v9.2c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5.2"/><path d="M4 9.8c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/></svg>缓存命中 <strong>100.0%</strong></span>
+        <span class="metric"><svg viewBox="0 0 20 20"><path d="M4 16v-4"/><path d="M10 16V5"/><path d="M16 16V8"/></svg>今日 Token <strong>59M</strong></span>
+        <span class="metric"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" stroke-opacity=".35"/><path d="M10 3.5a6.5 6.5 0 0 1 6.5 6.5" stroke="#8ee9c8"/></svg><strong>24%</strong></span>
+      </div>
+    </div>
+    <div class="callouts">
+      <div class="callout"><span class="num">≈</span><div><b>流式实时粗估</b><span>已接收字符 ÷ 4，再除以首 Token 后的耗时</span></div></div>
+      <div class="callout"><span class="num">✓</span><div><b>完成后真实校准</b><span>最近 10 次成功请求按输出 Token 加权</span></div></div>
+      <div class="callout"><span class="num">◉</span><div><b>上下文与缓存同步显示</b><span>首 Token、缓存命中率、上下文占用一屏可见</span></div></div>
+    </div>
+  </section>
+
+  <section class="shot" id="totals">
+    <div class="grid"></div>
+    <div class="eyebrow">02 · Usage totals</div>
+    <h2>今日、本月与历史总计，一键循环</h2>
+    <div class="lead">悬停查看精确累计明细，点击底栏累计项切换显示范围。</div>
+    <div class="panel totals-panel">
+      <div>
+        <div class="cycle">
+          <div class="state active"><small>默认 · 今日</small><strong>59M</strong><em>今日 Token</em></div>
+          <div class="arrow">→</div>
+          <div class="state"><small>点击一次 · 本月</small><strong>9.7M</strong><em>本月 Token</em></div>
+          <div class="arrow">→</div>
+          <div class="state"><small>再点一次 · 总计</small><strong>237.8M</strong><em>总 Token</em></div>
+        </div>
+        <div class="cycle-note"><span class="click">● 点击累计项</span><span>今日 → 本月 → 总计 → 今日</span></div>
+        <div class="cycle-note"><span class="click">◉ 悬停累计项</span><span>立即展示右侧完整明细，不需要先点击</span></div>
+      </div>
+      <div class="tooltip-card">
+        <div class="tip-title"><span>全部历史累计 Token</span><b>237.8M</b></div>
+        <div class="tip-row"><span>输入 Token</span><b>236.9M</b></div>
+        <div class="tip-row"><span>输出 Token</span><b>0.9M</b></div>
+        <div class="tip-row"><span>缓存输入（不重复相加）</span><b>230.1M</b></div>
+        <div class="tip-row"><span>请求数 / 失败</span><b>1,077 / 8</b></div>
+        <div class="tip-row"><span>本月 / 今日</span><b>9.7M / 59M</b></div>
+        <div class="tip-hint">点击切换：今日 → 本月 → 总计</div>
+      </div>
+    </div>
+    <div class="source-note"><span><b>数据来源</b> · Codex++ 本地用量面板同源统计</span><span>只读本机记录，不发送请求内容</span></div>
+  </section>
+
+  <script>
+    const view = new URLSearchParams(location.search).get("view") || "realtime";
+    document.getElementById(view)?.classList.add("active");
+  </script>
+</body>
+</html>
